@@ -908,6 +908,17 @@ html.light-mode.daltonien { --vert: #0B6FBF; --vert-pale: #DCEBF8; --rouge: #B85
 .glossaire-popover-lect strong {
   color: var(--encre);
 }
+.glossaire-wiki {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--marine);
+  text-decoration: none;
+}
+.glossaire-wiki:hover {
+  text-decoration: underline;
+}
 
 #guide-dlg {
   width: min(760px, 94vw);
@@ -997,11 +1008,65 @@ html.light-mode.daltonien { --vert: #0B6FBF; --vert-pale: #DCEBF8; --rouge: #B85
 .guide-carte {
   background: var(--surface-alt);
   border: 1px solid var(--trait);
+  border-left: 3px solid var(--trait);
   border-radius: 5px;
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+/* Nuances de noir/graphite distinctes par catégorie (thème sombre) */
+.guide-carte[data-cat="Notation"],
+.glossaire-popover[data-cat="Notation"] {
+  background: #121211;
+  border-left: 3px solid #6b6860;
+}
+.guide-carte[data-cat="Valorisation"],
+.glossaire-popover[data-cat="Valorisation"] {
+  background: #171614;
+  border-left: 3px solid #8a7f6d;
+}
+.guide-carte[data-cat="Rentabilité"],
+.glossaire-popover[data-cat="Rentabilité"] {
+  background: #131715;
+  border-left: 3px solid #5c7a6b;
+}
+.guide-carte[data-cat="Solidité"],
+.glossaire-popover[data-cat="Solidité"] {
+  background: #15171b;
+  border-left: 3px solid #637082;
+}
+.guide-carte[data-cat="Risque & Tendance"],
+.glossaire-popover[data-cat="Risque & Tendance"] {
+  background: #191516;
+  border-left: 3px solid #826468;
+}
+
+/* Nuances sobres correspondantes en thème clair */
+html.light-mode .guide-carte[data-cat="Notation"],
+html.light-mode .glossaire-popover[data-cat="Notation"] {
+  background: #f5f6f8;
+  border-left: 3px solid #64748b;
+}
+html.light-mode .guide-carte[data-cat="Valorisation"],
+html.light-mode .glossaire-popover[data-cat="Valorisation"] {
+  background: #f8f6f2;
+  border-left: 3px solid #8c7a5b;
+}
+html.light-mode .guide-carte[data-cat="Rentabilité"],
+html.light-mode .glossaire-popover[data-cat="Rentabilité"] {
+  background: #f2f7f4;
+  border-left: 3px solid #3f7a61;
+}
+html.light-mode .guide-carte[data-cat="Solidité"],
+html.light-mode .glossaire-popover[data-cat="Solidité"] {
+  background: #f2f5f9;
+  border-left: 3px solid #4b678a;
+}
+html.light-mode .guide-carte[data-cat="Risque & Tendance"],
+html.light-mode .glossaire-popover[data-cat="Risque & Tendance"] {
+  background: #f9f3f4;
+  border-left: 3px solid #8a565c;
 }
 .guide-carte-tete {
   display: flex;

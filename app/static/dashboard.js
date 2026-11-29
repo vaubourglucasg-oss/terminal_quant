@@ -136,10 +136,10 @@ $(function () {
     return `<button type="button" class="aide-terme" data-terme="${esc(cle)}" title="Voir l'explication : ${esc(g.titre)}" aria-label="Explication ${esc(g.titre)}">?</button>`;
   }
 
-  function colNum(champ, titre, aide, d, suf, classeFn, cleGlossaire) {
+  function colNum(champ, titre, aide, d, suf, classeFn) {
     return {
       data: champ, defaultContent: '', className: 'num',
-      title: `<span title="${esc(aide)}">${titre}${aideTerme(cleGlossaire || champ)}</span>`,
+      title: `<span title="${esc(aide)}">${titre}</span>`,
       render: (v, type, r) => {
         if (type === 'export') return vide(v) ? '' : v;
         if (type !== 'display') return vide(v) ? -1e12 : v;
@@ -175,7 +175,7 @@ $(function () {
     { data: 'prix', defaultContent: '', className: 'num', title: 'Cours',
       render: (v, type, r) => type === 'display' ? `${fmt(v, 2)} <small>${esc(r.devise)}</small>` : (vide(v) ? -1e12 : v) },
     { data: 'score', defaultContent: '', className: 'num',
-      title: `<span title="Rang percentile (0-100) du score composite parmi les titres analysés de ce marché. 90 = parmi les 10 % meilleurs.">Score${aideTerme('score')}</span>`,
+      title: '<span title="Rang percentile (0-100) du score composite parmi les titres analysés de ce marché. 90 = parmi les 10 % meilleurs.">Score</span>',
       render: (v, type) => {
         if (type === 'export') return vide(v) ? '' : v;
         if (type !== 'display') return vide(v) ? -1 : v;
@@ -183,7 +183,7 @@ $(function () {
         return `<span class="score ${v >= 75 ? 'haut' : (v <= 30 ? 'bas' : 'moy')}">${v}</span>`;
       } },
     { data: null, orderable: false, className: 'num',
-      title: `<span title="Profil du titre. De gauche à droite : Valorisation, Qualité, Croissance, Risque (haut = plus sûr), Momentum. Chaque barre est un percentile.">Profil${aideTerme('profil')}</span>`,
+      title: '<span title="Profil du titre. De gauche à droite : Valorisation, Qualité, Croissance, Risque (haut = plus sûr), Momentum. Chaque barre est un percentile.">Profil</span>',
       render: (d, type, r) => {
         if (type !== 'display') return '';
         const noms = ['Valorisation', 'Qualité', 'Croissance', 'Risque (haut = sûr)', 'Momentum'];
@@ -194,16 +194,16 @@ $(function () {
         }).join('') + '</span>';
       } },
     { data: 'signal', defaultContent: '', className: 't-g',
-      title: `<span title="Signal relatif à l'indice : meilleurs scores + garde-fous (risque, détresse, marge de sécurité). Ce n'est pas un conseil en investissement.">Signal${aideTerme('signal')}</span>`,
+      title: '<span title="Signal relatif à l\'indice : meilleurs scores + garde-fous (risque, détresse, marge de sécurité). Ce n\'est pas un conseil en investissement.">Signal</span>',
       render: (v, type) => {
         if (type !== 'display') return v || '';
         if (!v) return '<span class="nd">…</span>';
         const c = v.startsWith('ACHAT') ? 'pos' : (v === 'VENTE' ? 'neg' : (v === 'INSUFFISANT' ? 'nd' : ''));
         return `<span class="signal ${c}">${esc(v)}</span>`;
       } },
-    colNum('marge_secu', 'Marge séc.', 'Marge de sécurité = (valeur estimée − cours) / valeur estimée.', 1, ' %', v => v > 15 ? 'pos' : (v < 0 ? 'neg' : ''), 'marge_secu'),
+    colNum('marge_secu', 'Marge séc.', 'Marge de sécurité = (valeur estimée − cours) / valeur estimée.', 1, ' %', v => v > 15 ? 'pos' : (v < 0 ? 'neg' : '')),
     { data: 'valo_base', defaultContent: '', className: 'num',
-      title: `<span title="Valeur par action, scénario central.">Valeur estimée${aideTerme('valo_base')}</span>`,
+      title: '<span title="Valeur par action, scénario central.">Valeur estimée</span>',
       render: (v, type, r) => {
         if (type === 'export') return vide(v) ? '' : v;
         if (type !== 'display') return vide(v) ? -1e12 : v;
@@ -685,7 +685,7 @@ $(function () {
         <section><h4>Risque et tendance</h4><dl>
           ${dl('Volatilité (1 an)', fmt(r.vol, 1, ' %'), '', 'vol')}${dl('Baisse maximale (1 an)', fmt(r.mdd, 1, ' %'), '', 'mdd')}
           ${dl('Rendement (1 an)', fmt(r.rdt_1a, 1, ' %'))}${dl('Sharpe / Sortino', `${fmt(r.sharpe, 2)} / ${fmt(r.sortino, 2)}`, '', 'sharpe')}
-          ${dl('Sortino', fmt(r.sortino, 2), '', 'sortino')}${dl('Bêta', beta, '', 'beta')}
+          ${dl('Bêta', beta, '', 'beta')}
           ${dl('Momentum 12-1', fmt(r.mom_12_1, 1, ' %'), '', 'mom_12_1')}
           ${dl('Écart à la MM200', fmt(r.dist_ma200, 1, ' %'), '', 'dist_ma200')}${dl('Écart au plus haut 52 sem.', fmt(r.dist_52w, 1, ' %'), '', 'dist_52w')}
           ${dl('RSI (14)', fmt(r.rsi, 0), '', 'rsi')}
@@ -1130,8 +1130,12 @@ $(function () {
     }
     fermerGlossairePopover();
 
+    const wikiHtml = entree.wiki
+      ? `<a class="glossaire-wiki" href="${esc(entree.wiki)}" target="_blank" rel="noopener noreferrer">Voir sur Wikipédia ↗</a>`
+      : '';
+
     const pop = $(`
-      <div id="tq-glossaire-popover" class="glossaire-popover" role="dialog" aria-label="${esc(entree.titre)}">
+      <div id="tq-glossaire-popover" class="glossaire-popover" data-cat="${esc(entree.categorie)}" role="dialog" aria-label="${esc(entree.titre)}">
         <div class="glossaire-popover-tete">
           <div>
             <span class="glossaire-cat">${esc(entree.categorie)}</span>
@@ -1141,6 +1145,7 @@ $(function () {
         </div>
         <p class="glossaire-popover-def">${esc(entree.definition)}</p>
         <p class="glossaire-popover-lect"><strong>Lecture :</strong> ${esc(entree.lecture)}</p>
+        ${wikiHtml}
       </div>
     `).data('cle', cle);
 
@@ -1222,13 +1227,14 @@ $(function () {
         return;
       }
       listeEl.innerHTML = filtrees.map(([, item]) => `
-        <article class="guide-carte">
+        <article class="guide-carte" data-cat="${esc(item.categorie)}">
           <div class="guide-carte-tete">
             <h3>${esc(item.titre)}</h3>
             <span class="glossaire-cat">${esc(item.categorie)}</span>
           </div>
           <p>${esc(item.definition)}</p>
           <p class="guide-lect"><strong>Lecture :</strong> ${esc(item.lecture)}</p>
+          ${item.wiki ? `<a class="glossaire-wiki" href="${esc(item.wiki)}" target="_blank" rel="noopener noreferrer">Voir sur Wikipédia ↗</a>` : ''}
         </article>
       `).join('');
     }
