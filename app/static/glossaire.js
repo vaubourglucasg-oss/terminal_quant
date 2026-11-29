@@ -279,7 +279,7 @@ window.GLOSSAIRE_FINANCIER = {
     definition: 'Compare le rendement du dividende actuel au rendement médian offert par l\'action au cours des 5 dernières années.',
     lecture: 'Un rendement supérieur à sa médiane quinquennale (+0,5 pt ou plus) indique souvent un point d\'entrée attractif si le taux de distribution reste sain.',
     wiki: 'https://fr.wikipedia.org/wiki/Rendement_d%27une_action'
-  }
+  },
   calendrier_suivis: {
     titre: 'Calendrier des suivis',
     categorie: 'Agenda',

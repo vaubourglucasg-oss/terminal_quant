@@ -1197,17 +1197,29 @@ $(function () {
     }
 
     calListeEl.innerHTML = filtres.slice(0, 14).map(ev => {
-      const badgeTxt = ev.jours <= 0 ? (ev.jours === 0 ? "Auj." : "Hier") : `J-${ev.jours}`;
+      const badgeTxt = ev.jours <= 0 ? (ev.jours === 0 ? "Aujourd'hui" : 'Hier') : `Dans ${ev.jours} j`;
       const urgentCls = ev.jours >= 0 && ev.jours <= 7 ? 'urgent' : '';
-      const estTag = ev.estime ? ' <span class="cal-estime">(est.)</span>' : '';
+      const typeCls = ev.type === 'dividende' ? 'div' : 'res';
+      const estTag = ev.estime ? ' <span class="cal-estime">(estimé)</span>' : '';
       const listesTxt = (ev.listes || []).join(', ');
-      return `<li class="cal-item" role="button" tabindex="0" data-ticker="${esc(ev.ticker)}" data-indice="${esc(ev.indice || '')}" title="${esc(ev.nom)} · ${esc(ev.detail)} (${esc(listesTxt)})">`
+      const detailPropre = String(ev.detail || '')
+        .replace(/rend[.,]\s*0[.,]0\s*%/i, '')
+        .replace(/\s*·\s*$/, '')
+        .trim();
+
+      return `<li class="cal-item" role="button" tabindex="0" data-ticker="${esc(ev.ticker)}" data-indice="${esc(ev.indice || '')}" title="${esc(ev.nom)} (${esc(ev.ticker)}) · Listes : ${esc(listesTxt)}">`
+        + `<div class="cal-item-haut">`
+        + `<span class="cal-type ${typeCls}">${esc(ev.libelle)}${estTag}</span>`
         + `<span class="cal-j ${urgentCls}">${esc(badgeTxt)}</span>`
-        + `<span class="cal-info">`
-        + `<strong>${esc(ev.ticker)} · ${esc(ev.libelle)}${estTag}</strong>`
-        + `<small>${esc(ev.detail)}</small>`
-        + `</span>`
+        + `</div>`
+        + `<div class="cal-item-titre">`
+        + `<span class="cal-nom">${esc(ev.nom || ev.ticker)}</span>`
+        + `<span class="cal-ticker">${esc(ev.ticker)}</span>`
+        + `</div>`
+        + `<div class="cal-item-bas">`
         + `<span class="cal-date">${esc(ev.date_fr)}</span>`
+        + `<span class="cal-detail-txt">${esc(detailPropre)}</span>`
+        + `</div>`
         + `</li>`;
     }).join('');
   }

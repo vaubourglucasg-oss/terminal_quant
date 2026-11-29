@@ -1091,3 +1091,152 @@ html.light-mode .glossaire-popover[data-cat="Risque & Tendance"] {
   padding-top: 4px;
   border-top: 1px dotted var(--trait);
 }
+/* ---------- Calendrier des titres suivis (colonne droite) & badges J-x ---------- */
+.macro-rail .cal-suivis-bloc {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--trait);
+}
+.macro-rail .cal-suivis-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.macro-rail .cal-suivis-tete h3 {
+  margin: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.macro-rail .cal-suivis-tete select {
+  font-size: 0.76rem;
+  padding: 3px 7px;
+  max-width: 118px;
+  border-radius: 4px;
+}
+.macro-rail ul.cal-list {
+  list-style: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.macro-rail li.cal-item {
+  list-style: none !important;
+  margin: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--trait);
+  background: var(--surface-alt);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.macro-rail li.cal-item:hover {
+  background: var(--hover-bg);
+  border-color: var(--marine);
+}
+.cal-item-haut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cal-type {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+.cal-type.res {
+  background: var(--ambre-pale);
+  color: var(--ambre);
+}
+.cal-type.div {
+  background: var(--vert-pale);
+  color: var(--vert);
+}
+.cal-estime {
+  font-weight: 400;
+  text-transform: none;
+  opacity: 0.85;
+}
+.cal-j {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--marine-pale);
+  color: var(--marine);
+  white-space: nowrap;
+}
+.cal-j.urgent {
+  background: var(--ambre-pale);
+  color: var(--ambre);
+}
+.cal-item-titre {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.cal-nom {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--encre);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-ticker {
+  font-size: 0.74rem;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.cal-item-bas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: var(--muted);
+  padding-top: 4px;
+  border-top: 1px dashed var(--trait);
+}
+.cal-date {
+  font-weight: 600;
+  color: var(--encre);
+  white-space: nowrap;
+}
+.cal-detail-txt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+.badge-cal {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 5px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+.badge-cal-res {
+  background: var(--ambre-pale);
+  color: var(--ambre);
+}
+.badge-cal-div {
+  background: var(--vert-pale);
+  color: var(--vert);
+}

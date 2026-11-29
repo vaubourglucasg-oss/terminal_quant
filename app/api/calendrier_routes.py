@@ -122,10 +122,10 @@ def obtenir_calendrier_watchlists(request: Request):
                     montant = cal.get("div_montant")
                     dy = action.get("div_yield") if action.get("div_yield") is not None else cal.get("div_yield")
                     morceaux = []
-                    if montant is not None:
+                    if montant is not None and montant > 0:
                         morceaux.append(f"{montant:.2f}".replace(".", ",") + (f" {devise}" if devise else ""))
-                    if dy is not None:
-                        morceaux.append(f"rend. {dy:.1f}".replace(".", ",") + " %")
+                    if dy is not None and dy > 0.05:
+                        morceaux.append("rend. " + f"{dy:.1f}".replace(".", ",") + " %")
                     evenements.append({
                         "ticker": tk,
                         "nom": nom,
