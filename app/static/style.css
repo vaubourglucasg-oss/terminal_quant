@@ -1241,7 +1241,7 @@ html.light-mode .glossaire-popover[data-cat="Risque & Tendance"] {
   color: var(--vert);
 }
 
-/* ---------- Écran d'accueil Welcome (style SpaceX + fond finance + traversée) ---------- */
+/* ---------- Écran d'accueil Welcome (style SpaceX + texte 3D + traversée lente) ---------- */
 body.welcome-body {
   min-height: 100vh;
   margin: 0;
@@ -1258,14 +1258,13 @@ body.welcome-passthru {
   pointer-events: none;
 }
 
-/* Fond photographique finance + parallaxe + profondeur */
 .welcome-bg-wrap {
   position: fixed;
   inset: 0;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  transition: transform 0.72s cubic-bezier(0.65, 0, 0.2, 1), opacity 0.65s ease-in;
+  transition: transform 1.75s cubic-bezier(0.35, 0.04, 0.55, 0.96), opacity 1.65s ease-in;
 }
 
 .welcome-bg-img {
@@ -1278,23 +1277,23 @@ body.welcome-passthru {
   filter: saturate(0.75) contrast(1.12) brightness(0.62);
   transform: scale(1.07);
   will-change: transform;
-  transition: filter 0.65s ease;
+  transition: filter 1.55s ease;
 }
 
 body.welcome-passthru .welcome-bg-wrap {
-  transform: scale(1.55);
-  opacity: 0.15;
+  transform: scale(1.7);
+  opacity: 0.1;
 }
 
 body.welcome-passthru .welcome-bg-img {
-  filter: saturate(0.5) contrast(1.2) brightness(0.25) blur(6px);
+  filter: saturate(0.45) contrast(1.2) brightness(0.22) blur(8px);
 }
 
 .welcome-bg-overlay {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 50% 48%, rgba(9, 10, 11, 0.32) 0%, rgba(9, 10, 11, 0.86) 76%, rgba(9, 10, 11, 0.96) 100%),
+    radial-gradient(circle at 50% 48%, rgba(9, 10, 11, 0.3) 0%, rgba(9, 10, 11, 0.86) 76%, rgba(9, 10, 11, 0.96) 100%),
     linear-gradient(180deg, rgba(9, 10, 11, 0.78) 0%, rgba(9, 10, 11, 0.25) 45%, rgba(9, 10, 11, 0.88) 100%);
 }
 
@@ -1309,7 +1308,6 @@ body.welcome-passthru .welcome-bg-img {
   -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.85) 0%, transparent 74%);
 }
 
-/* Barre supérieure épurée façon SpaceX */
 .welcome-topbar {
   position: relative;
   z-index: 10;
@@ -1322,12 +1320,12 @@ body.welcome-passthru .welcome-bg-img {
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   background: rgba(9, 10, 11, 0.35);
-  transition: opacity 0.22s ease, transform 0.28s ease;
+  transition: opacity 0.45s ease, transform 0.55s ease;
 }
 
 body.welcome-passthru .welcome-topbar {
   opacity: 0;
-  transform: translateY(-14px);
+  transform: translateY(-16px);
 }
 
 .welcome-brand-group {
@@ -1380,7 +1378,7 @@ button.welcome-ghost-btn:hover {
   color: rgba(243, 241, 236, 0.75);
 }
 
-/* Scène centrale & caméra de traversée */
+/* Scène centrale 3D & caméra de traversée progressive */
 .welcome-stage {
   position: fixed;
   inset: 0;
@@ -1390,24 +1388,26 @@ button.welcome-ghost-btn:hover {
   justify-content: center;
   padding: 24px;
   pointer-events: none;
+  perspective: 1100px;
 }
 
 .welcome-camera {
   pointer-events: auto;
-  max-width: 820px;
+  max-width: 860px;
   width: 100%;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  animation: tq-welcome-in 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-style: preserve-3d;
+  animation: tq-welcome-in 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
 }
 
 @keyframes tq-welcome-in {
   from {
     opacity: 0;
-    transform: translateY(22px) scale(0.97);
+    transform: translateY(24px) scale(0.96);
   }
   to {
     opacity: 1;
@@ -1416,17 +1416,17 @@ button.welcome-ghost-btn:hover {
 }
 
 .welcome-annexe {
-  transition: opacity 0.2s ease-out, transform 0.25s ease-out;
+  transition: opacity 0.45s ease-out, transform 0.55s ease-out;
 }
 
 body.welcome-passthru .welcome-annexe {
   opacity: 0;
-  transform: scale(0.96);
+  transform: translateY(10px) scale(0.95);
 }
 
-/* Traversée optique à travers le "O" de WELCOME */
+/* Traversée lente et lisible à travers le "O" de WELCOME */
 body.welcome-passthru .welcome-stage {
-  animation: tq-passthru-tunnel 0.72s cubic-bezier(0.65, 0, 0.2, 1) forwards;
+  animation: tq-passthru-tunnel 1.75s cubic-bezier(0.38, 0.04, 0.68, 0.42) forwards;
 }
 
 @keyframes tq-passthru-tunnel {
@@ -1434,11 +1434,20 @@ body.welcome-passthru .welcome-stage {
     transform: scale(1);
     opacity: 1;
   }
-  76% {
+  32% {
+    transform: scale(2.2);
     opacity: 1;
   }
+  68% {
+    transform: scale(9.5);
+    opacity: 1;
+  }
+  88% {
+    transform: scale(26);
+    opacity: 0.75;
+  }
   100% {
-    transform: scale(52);
+    transform: scale(44);
     opacity: 0;
   }
 }
@@ -1464,30 +1473,39 @@ body.welcome-passthru .welcome-stage {
   flex-shrink: 0;
 }
 
+/* Écriture WELCOME en 3D extrudée */
+.welcome-3d-scene {
+  perspective: 1000px;
+  transform-style: preserve-3d;
+  margin: 0 0 24px;
+}
+
 .welcome-titre {
-  font-size: clamp(3.4rem, 9.5vw, 7.2rem);
-  font-weight: 600;
+  font-size: clamp(3.6rem, 9.8vw, 7.6rem);
+  font-weight: 700;
   letter-spacing: 0.14em;
   margin-right: -0.14em;
   line-height: 1;
-  color: #ffffff;
+  color: #f7f5f0;
   margin-top: 0;
-  margin-bottom: 20px;
+  margin-bottom: 0;
   cursor: pointer;
   user-select: none;
-  text-shadow: 0 12px 42px rgba(0, 0, 0, 0.65);
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), letter-spacing 0.28s ease;
+  transform-style: preserve-3d;
+  will-change: transform, text-shadow;
+  transition: letter-spacing 0.35s ease, color 0.25s ease;
 }
 
 .welcome-titre:hover {
-  transform: scale(1.02);
-  letter-spacing: 0.17em;
-  margin-right: -0.17em;
+  color: #ffffff;
+  letter-spacing: 0.165em;
+  margin-right: -0.165em;
 }
 
 .welcome-o {
   display: inline-block;
   position: relative;
+  text-shadow: inherit;
 }
 
 .welcome-sous-titre {
@@ -1500,7 +1518,6 @@ body.welcome-passthru .welcome-stage {
   color: rgba(243, 241, 236, 0.72);
 }
 
-/* Bouton signature SpaceX : bordure franche + balayage vertical au survol */
 .welcome-cta-wrap {
   margin-bottom: 12px;
 }
@@ -1562,7 +1579,6 @@ body.welcome-passthru .welcome-stage {
   opacity: 0.75;
 }
 
-/* Bandeau inférieur d'accès direct */
 .welcome-footer {
   position: relative;
   z-index: 10;
@@ -1622,16 +1638,16 @@ body.welcome-passthru .welcome-stage {
   }
 }
 
-/* Émergence fluide côté dashboard après la traversée */
+/* Émergence fluide et posée côté dashboard après la traversée */
 html.welcome-arrive body {
-  animation: tq-dash-arrive 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: tq-dash-arrive 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
   transform-origin: 50% 42%;
 }
 
 @keyframes tq-dash-arrive {
   from {
     opacity: 0;
-    transform: scale(1.055);
+    transform: scale(1.07);
   }
   to {
     opacity: 1;

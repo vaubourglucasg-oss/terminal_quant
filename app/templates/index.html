@@ -54,9 +54,11 @@
                 <span>MOTEUR D'ANALYSE QUANTITATIVE · 20 INDICES MONDIAUX</span>
             </div>
 
-            <h1 id="welcome-titre" class="welcome-titre" tabindex="0" role="button" title="Cliquer pour traverser vers le terminal">
-                WELC<span id="welcome-o" class="welcome-o">O</span>ME
-            </h1>
+            <div class="welcome-3d-scene">
+                <h1 id="welcome-titre" class="welcome-titre" tabindex="0" role="button" title="Cliquer pour traverser vers le terminal">
+                    WELC<span id="welcome-o" class="welcome-o">O</span>ME
+                </h1>
+            </div>
 
             <p class="welcome-sous-titre welcome-annexe">
                 VALORISATION INTRINSÈQUE DCF · SCORING MULTIFACTORIEL · AGENDA &amp; MACRO EN DIRECT
@@ -111,25 +113,50 @@
         prefetchLink.href = `/run?indice=${encodeURIComponent(indiceInitial)}`;
       }
 
-      // Parallaxe subtil style SpaceX au mouvement de la souris
+      // Génère une extrusion 3D réaliste orientée selon l'angle de vue
+      function construireExtrusion3D(dx, dy) {
+        const couches = [];
+        const nuances = [
+          '#d8d4ca', '#c5c0b5', '#b0aba0', '#9a958a', '#837f75',
+          '#6c6960', '#56544d', '#42403b', '#2f2e2a', '#1e1d1b'
+        ];
+        for (let i = 1; i <= nuances.length; i++) {
+          const ox = (dx * i * 0.95).toFixed(2);
+          const oy = (dy * i * 0.95 + i * 0.55).toFixed(2);
+          couches.push(`${ox}px ${oy}px 0 ${nuances[i - 1]}`);
+        }
+        couches.push(`${(dx * 16).toFixed(1)}px ${(dy * 16 + 22).toFixed(1)}px 38px rgba(0, 0, 0, 0.88)`);
+        return couches.join(', ');
+      }
+
+      if (titre) {
+        titre.style.textShadow = construireExtrusion3D(0, 0.35);
+      }
+
+      // Parallaxe 3D fluide sur le décor et l'inclinaison du texte WELCOME
       let targetX = 0, targetY = 0, curX = 0, curY = 0;
       window.addEventListener('mousemove', function (e) {
         if (enTransition) return;
-        const nx = (e.clientX / window.innerWidth) - 0.5;
-        const ny = (e.clientY / window.innerHeight) - 0.5;
-        targetX = nx;
-        targetY = ny;
+        targetX = (e.clientX / window.innerWidth) - 0.5;
+        targetY = (e.clientY / window.innerHeight) - 0.5;
       }, { passive: true });
 
       function animerParallaxe() {
         if (!enTransition) {
-          curX += (targetX - curX) * 0.06;
-          curY += (targetY - curY) * 0.06;
+          curX += (targetX - curX) * 0.065;
+          curY += (targetY - curY) * 0.065;
+
           if (bgImg) {
-            bgImg.style.transform = `scale(1.07) translate3d(${(-curX * 22).toFixed(2)}px, ${(-curY * 16).toFixed(2)}px, 0)`;
+            bgImg.style.transform = `scale(1.07) translate3d(${(-curX * 24).toFixed(2)}px, ${(-curY * 18).toFixed(2)}px, 0)`;
           }
           if (camera) {
             camera.style.transform = `translate3d(${(curX * 10).toFixed(2)}px, ${(curY * 7).toFixed(2)}px, 0)`;
+          }
+          if (titre) {
+            const rotY = (curX * 18).toFixed(2);
+            const rotX = (-curY * 15).toFixed(2);
+            titre.style.transform = `perspective(1000px) rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+            titre.style.textShadow = construireExtrusion3D(-curX * 1.4, -curY * 1.1 + 0.35);
           }
         }
         requestAnimationFrame(animerParallaxe);
@@ -143,22 +170,29 @@
         const cible = indiceOptionnel || getIndiceCible();
         const destination = `/run?indice=${encodeURIComponent(cible)}&welcome=1`;
 
-        // Verrouille le point de fuite au centre exact de la lettre "O"
+        // Réaligne le texte face caméra avant de plonger dans le "O"
+        if (camera) camera.style.transform = 'none';
+        if (titre) {
+          titre.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg)';
+          titre.style.textShadow = construireExtrusion3D(0, 0.35);
+        }
+
+        // Verrouille l'origine du zoom au centre exact de la lettre "O"
         if (welcomeO && stage) {
           const rect = welcomeO.getBoundingClientRect();
           const cx = rect.left + rect.width / 2;
-          const cy = rect.top + rect.height * 0.52;
+          const cy = rect.top + rect.height * 0.51;
           const origine = `${cx.toFixed(1)}px ${cy.toFixed(1)}px`;
           stage.style.transformOrigin = origine;
           if (bgWrap) bgWrap.style.transformOrigin = origine;
         }
 
-        if (camera) camera.style.transform = 'none';
         document.body.classList.add('welcome-passthru');
 
+        // Laisse 1,65 s à la traversée 3D pour être pleinement visible avant la bascule
         setTimeout(function () {
           window.location.href = destination;
-        }, 700);
+        }, 1650);
       }
 
       if (btnEnter) btnEnter.addEventListener('click', () => lancerTraversee());
