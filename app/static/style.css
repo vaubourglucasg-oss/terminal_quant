@@ -422,19 +422,26 @@ html.light-mode.daltonien { --vert: #0B6FBF; --vert-pale: #DCEBF8; --rouge: #B85
   display: flex;
   flex-direction: column;
 }
+.macro-row {
+  border-bottom: 1px dotted var(--trait);
+}
+.macro-row:last-child {
+  border-bottom: 0;
+}
 .macro-item {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
-  padding: 4px 4px;
-  border-bottom: 1px dotted var(--trait);
+  padding: 5px 4px;
   font-size: 0.82rem;
+  cursor: pointer;
+  user-select: none;
+  border-radius: 3px;
+  transition: background 0.15s ease;
 }
-.macro-item:last-child {
-  border-bottom: 0;
-}
-.macro-item:hover {
+.macro-item:hover,
+.macro-item.ouvert {
   background: var(--hover-bg);
 }
 .macro-item-nom {
@@ -443,6 +450,20 @@ html.light-mode.daltonien { --vert: #0B6FBF; --vert-pale: #DCEBF8; --rouge: #B85
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.macro-chevron {
+  display: inline-block;
+  font-size: 0.72rem;
+  color: var(--muted);
+  transition: transform 0.15s ease, color 0.15s ease;
+  flex-shrink: 0;
+}
+.macro-item.ouvert .macro-chevron {
+  transform: rotate(90deg);
+  color: var(--marine);
 }
 .macro-item-val {
   display: inline-flex;
@@ -463,6 +484,106 @@ html.light-mode.daltonien { --vert: #0B6FBF; --vert-pale: #DCEBF8; --rouge: #B85
 }
 .macro-var.pos { color: var(--vert); }
 .macro-var.neg { color: var(--rouge); }
+.macro-detail {
+  background: var(--surface-alt, var(--papier));
+  border: 1px solid var(--trait);
+  border-radius: 4px;
+  padding: 9px 10px;
+  margin: 2px 0 8px;
+  font-size: 0.77rem;
+  color: var(--encre);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.macro-detail-tete {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.macro-spark {
+  width: 100%;
+  height: 36px;
+  display: block;
+}
+.macro-metriques {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 5px 0;
+  border-top: 1px solid var(--trait);
+  border-bottom: 1px solid var(--trait);
+}
+.macro-metriques div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.macro-metriques span {
+  font-size: 0.69rem;
+  color: var(--muted);
+}
+.macro-metriques strong {
+  font-size: 0.76rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.macro-metriques strong.pos { color: var(--vert); }
+.macro-metriques strong.neg { color: var(--rouge); }
+.macro-range {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.macro-range-bornes {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.macro-range-barre {
+  position: relative;
+  height: 4px;
+  background: var(--trait);
+  border-radius: 2px;
+}
+.macro-range-curseur {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--marine);
+  transform: translate(-50%, -50%);
+}
+.macro-texte {
+  margin: 0;
+  line-height: 1.38;
+  color: var(--muted);
+}
+.macro-texte strong {
+  color: var(--encre);
+  font-weight: 600;
+}
+.macro-filtrer-secteur {
+  align-self: flex-start;
+  font: inherit;
+  font-size: 0.74rem;
+  padding: 4px 8px;
+  background: var(--surface);
+  color: var(--marine);
+  border: 1px solid var(--trait);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.macro-filtrer-secteur:hover {
+  border-color: var(--marine);
+  background: var(--marine-pale);
+}
 .macro-vide {
   font-size: 0.8rem;
   color: var(--muted);

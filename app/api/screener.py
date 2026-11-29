@@ -410,52 +410,174 @@ async def api_post_watchlists(request: Request):
 
 
 # ---------------------------------------------------------------------------
-# Contexte de marché en direct (30 indicateurs, sans cache SQLite)
+# Contexte de marché en direct (49 indicateurs, sans cache SQLite)
 # ---------------------------------------------------------------------------
-MACRO_INDICATEURS = [
-    # Groupe macro (Taux, Volatilité & Devises)
-    {"ticker": "^VIX", "nom": "Volatilité VIX", "groupe": "macro", "dec": 1, "unite": ""},
-    {"ticker": "^TNX", "nom": "Taux US 10 ans", "groupe": "macro", "dec": 2, "unite": " %"},
-    {"ticker": "^TYX", "nom": "Taux US 30 ans", "groupe": "macro", "dec": 2, "unite": " %"},
-    {"ticker": "DX-Y.NYB", "nom": "Dollar (DXY)", "groupe": "macro", "dec": 1, "unite": ""},
-    {"ticker": "EURUSD=X", "nom": "EUR / USD", "groupe": "macro", "dec": 3, "unite": " $"},
-    {"ticker": "USDJPY=X", "nom": "USD / JPY", "groupe": "macro", "dec": 1, "unite": " ¥"},
-    # Groupe energie (Énergie & Transition)
-    {"ticker": "CL=F", "nom": "Pétrole WTI", "groupe": "energie", "dec": 1, "unite": " $"},
-    {"ticker": "BZ=F", "nom": "Pétrole Brent", "groupe": "energie", "dec": 1, "unite": " $"},
-    {"ticker": "NG=F", "nom": "Gaz naturel", "groupe": "energie", "dec": 2, "unite": " $"},
-    {"ticker": "RB=F", "nom": "Essence RBOB", "groupe": "energie", "dec": 2, "unite": " $"},
-    {"ticker": "URA", "nom": "Uranium (ETF)", "groupe": "energie", "dec": 1, "unite": " $"},
-    {"ticker": "TAN", "nom": "Énergie solaire", "groupe": "energie", "dec": 1, "unite": " $"},
-    # Groupe materiaux (Métaux & Matériaux industriels)
-    {"ticker": "GC=F", "nom": "Or", "groupe": "materiaux", "dec": 0, "unite": " $"},
-    {"ticker": "SI=F", "nom": "Argent", "groupe": "materiaux", "dec": 2, "unite": " $"},
-    {"ticker": "HG=F", "nom": "Cuivre", "groupe": "materiaux", "dec": 2, "unite": " $"},
-    {"ticker": "SLX", "nom": "Acier (ETF)", "groupe": "materiaux", "dec": 1, "unite": " $"},
-    {"ticker": "ALI=F", "nom": "Aluminium", "groupe": "materiaux", "dec": 0, "unite": " $"},
-    {"ticker": "PL=F", "nom": "Platine", "groupe": "materiaux", "dec": 0, "unite": " $"},
-    {"ticker": "PA=F", "nom": "Palladium", "groupe": "materiaux", "dec": 0, "unite": " $"},
-    {"ticker": "LIT", "nom": "Lithium & Batteries", "groupe": "materiaux", "dec": 1, "unite": " $"},
-    {"ticker": "REMX", "nom": "Terres rares", "groupe": "materiaux", "dec": 1, "unite": " $"},
-    {"ticker": "CUT", "nom": "Bois & Papier", "groupe": "materiaux", "dec": 1, "unite": " $"},
-    # Groupe secteurs (Agriculture, Fret & Baromètres sectoriels)
-    {"ticker": "ZW=F", "nom": "Blé", "groupe": "secteurs", "dec": 0, "unite": " ¢"},
-    {"ticker": "ZC=F", "nom": "Maïs", "groupe": "secteurs", "dec": 0, "unite": " ¢"},
-    {"ticker": "KC=F", "nom": "Café", "groupe": "secteurs", "dec": 1, "unite": " ¢"},
-    {"ticker": "BDRY", "nom": "Fret maritime", "groupe": "secteurs", "dec": 2, "unite": " $"},
-    {"ticker": "^SOX", "nom": "Semi-conducteurs", "groupe": "secteurs", "dec": 0, "unite": ""},
-    {"ticker": "ITA", "nom": "Aéro & Défense", "groupe": "secteurs", "dec": 1, "unite": " $"},
-    {"ticker": "XLF", "nom": "Banques US", "groupe": "secteurs", "dec": 1, "unite": " $"},
-    {"ticker": "ITB", "nom": "Construction US", "groupe": "secteurs", "dec": 1, "unite": " $"},
+MACRO_ACTIFS = [
+    # Groupe macro : Taux, volatilité, devises & liquidité (11)
+    {"ticker": "^VIX", "nom": "Volatilité VIX", "groupe": "macro", "dec": 1, "unite": "", "secteur": None,
+     "description": "Volatilité implicite à 30 jours anticipée sur les options du S&P 500.",
+     "impact": "Une hausse traduit une aversion au risque favorable aux valeurs défensives et pénalisante pour les actifs spéculatifs."},
+    {"ticker": "^TNX", "nom": "Taux US 10 ans", "groupe": "macro", "dec": 2, "unite": " %", "secteur": "Financial Services",
+     "description": "Rendement des obligations souveraines américaines à 10 ans, taux d'actualisation de référence.",
+     "impact": "Sa hausse comprime les multiples des valeurs de croissance (tech) et soutient les marges nettes d'intérêt des banques."},
+    {"ticker": "^TYX", "nom": "Taux US 30 ans", "groupe": "macro", "dec": 2, "unite": " %", "secteur": "Real Estate",
+     "description": "Rendement des emprunts d'État américains à 30 ans, reflet des anticipations d'inflation longue.",
+     "impact": "Un niveau élevé renchérit le coût de financement long terme, pesant sur l'immobilier et les utilities."},
+    {"ticker": "^IRX", "nom": "Taux US 3 mois", "groupe": "macro", "dec": 2, "unite": " %", "secteur": "Financial Services",
+     "description": "Rendement des bons du Trésor US à 13 semaines, étroitement lié au taux directeur de la Fed.",
+     "impact": "Mesure le coût du loyer de l'argent à court terme ; un repli annonce une détente monétaire favorable aux actions."},
+    {"ticker": "DX-Y.NYB", "nom": "Dollar (DXY)", "groupe": "macro", "dec": 1, "unite": "", "secteur": None,
+     "description": "Indice mesurant la force du dollar américain face à un panier de six grandes devises.",
+     "impact": "Un dollar fort pèse sur les résultats rapatriés des multinationales US et sur les matières premières cotées en USD."},
+    {"ticker": "EURUSD=X", "nom": "EUR / USD", "groupe": "macro", "dec": 3, "unite": " $", "secteur": None,
+     "description": "Taux de change de l'euro exprimé en dollars américains.",
+     "impact": "Un euro faible améliore la compétitivité-prix des exportateurs européens (luxe, aéronautique, industrie)."},
+    {"ticker": "USDJPY=X", "nom": "USD / JPY", "groupe": "macro", "dec": 1, "unite": " ¥", "secteur": None,
+     "description": "Nombre de yens japonais pour un dollar américain.",
+     "impact": "Un yen faible dope les bénéfices des grands groupes exportateurs japonais (automobile, électronique)."},
+    {"ticker": "GBPUSD=X", "nom": "GBP / USD", "groupe": "macro", "dec": 3, "unite": " $", "secteur": None,
+     "description": "Taux de change de la livre sterling face au dollar américain.",
+     "impact": "Sert de baromètre de la confiance envers l'économie britannique et soutient les grandes valeurs internationales du FTSE."},
+    {"ticker": "EURCHF=X", "nom": "EUR / CHF", "groupe": "macro", "dec": 3, "unite": " CHF", "secteur": None,
+     "description": "Parité entre l'euro et le franc suisse, devise refuge européenne.",
+     "impact": "Une baisse signale une recherche de sécurité ; un franc fort pèse sur la traduction des revenus des exportateurs suisses."},
+    {"ticker": "USDCNY=X", "nom": "USD / CNY", "groupe": "macro", "dec": 3, "unite": " ¥", "secteur": None,
+     "description": "Taux de change entre le dollar américain et le yuan chinois onshore.",
+     "impact": "Indicateur des flux commerciaux et de la politique de change chinoise, sensible pour le luxe et les matières premières."},
+    {"ticker": "BTC-USD", "nom": "Bitcoin (liquidité)", "groupe": "macro", "dec": 0, "unite": " $", "secteur": "Technology",
+     "description": "Principal actif numérique, souvent utilisé comme thermomètre de la liquidité mondiale et de l'appétit au risque.",
+     "impact": "Une tendance haussière coïncide fréquemment avec des conditions financières accommodantes pour la tech à fort bêta."},
+
+    # Groupe energie : Énergie & transition (8)
+    {"ticker": "CL=F", "nom": "Pétrole WTI", "groupe": "energie", "dec": 1, "unite": " $", "secteur": "Energy",
+     "description": "Contrat à terme sur le brut léger américain (West Texas Intermediate).",
+     "impact": "Soutient les flux de trésorerie des pétrolières et parapétrolières mais alourdit la facture des transports et de la chimie."},
+    {"ticker": "BZ=F", "nom": "Pétrole Brent", "groupe": "energie", "dec": 1, "unite": " $", "secteur": "Energy",
+     "description": "Référence mondiale pour le prix du pétrole brut issu de la mer du Nord.",
+     "impact": "Détermine directement les marges d'extraction des majors européennes et ravive les anticipations d'inflation en cas de flambée."},
+    {"ticker": "NG=F", "nom": "Gaz naturel", "groupe": "energie", "dec": 2, "unite": " $", "secteur": "Energy",
+     "description": "Contrat à terme sur le gaz naturel américain (Henry Hub).",
+     "impact": "Une baisse soulage les industries électro-intensives (acier, chimie, engrais) et les services aux collectivités."},
+    {"ticker": "RB=F", "nom": "Essence RBOB", "groupe": "energie", "dec": 2, "unite": " $", "secteur": "Energy",
+     "description": "Carburant de référence aux États-Unis reflétant les marges de raffinage.",
+     "impact": "Une hausse pèse sur le pouvoir d'achat des ménages (conso. cyclique) mais profite aux raffineurs intégrés."},
+    {"ticker": "HO=F", "nom": "Fioul / Diesel", "groupe": "energie", "dec": 2, "unite": " $", "secteur": "Industrials",
+     "description": "Distillat moyen utilisé pour le fret routier, maritime, l'industrie et le chauffage.",
+     "impact": "Son renchérissement réduit les marges des transporteurs et logisticiens tout en stimulant l'activité de raffinage."},
+    {"ticker": "URA", "nom": "Uranium (ETF)", "groupe": "energie", "dec": 1, "unite": " $", "secteur": "Energy",
+     "description": "Panier d'entreprises minières d'uranium et d'acteurs du cycle nucléaire.",
+     "impact": "Reflète la demande électrique décarbonée (centres de données, électrification) et profite aux producteurs de combustible."},
+    {"ticker": "TAN", "nom": "Énergie solaire", "groupe": "energie", "dec": 1, "unite": " $", "secteur": "Utilities",
+     "description": "ETF regroupant les fabricants de panneaux, onduleurs et développeurs solaires.",
+     "impact": "Très sensible aux taux d'intérêt longs et aux subventions ; rebondit lorsque le coût du capital diminue."},
+    {"ticker": "ICLN", "nom": "Énergies propres", "groupe": "energie", "dec": 1, "unite": " $", "secteur": "Utilities",
+     "description": "Panier mondial d'acteurs de l'éolien, du solaire, de l'hydrogène et des réseaux électriques.",
+     "impact": "Indicateur de la dynamique d'investissement dans la transition énergétique et de la sensibilité aux taux longs."},
+
+    # Groupe materiaux : Métaux & matériaux industriels (12)
+    {"ticker": "GC=F", "nom": "Or", "groupe": "materiaux", "dec": 0, "unite": " $", "secteur": "Basic Materials",
+     "description": "Métal précieux de référence contre l'incertitude monétaire, géopolitique et les taux réels négatifs.",
+     "impact": "Sa progression améliore les marges des sociétés minières aurifères et signale souvent un climat macroéconomique prudent."},
+    {"ticker": "SI=F", "nom": "Argent", "groupe": "materiaux", "dec": 2, "unite": " $", "secteur": "Basic Materials",
+     "description": "Métal à la fois précieux et industriel (photovoltaïque, électronique, soudures).",
+     "impact": "Combine protection monétaire et sensibilité au cycle manufacturier ; amplifie généralement les mouvements de l'or."},
+    {"ticker": "HG=F", "nom": "Cuivre", "groupe": "materiaux", "dec": 2, "unite": " $", "secteur": "Basic Materials",
+     "description": "Métal conducteur essentiel à l'électrification, aux réseaux, à la construction et à l'industrie.",
+     "impact": "Surnommé « Dr Copper » : sa hausse valide une reprise industrielle et soutient les groupes miniers diversifiés."},
+    {"ticker": "SLX", "nom": "Acier (ETF)", "groupe": "materiaux", "dec": 1, "unite": " $", "secteur": "Basic Materials",
+     "description": "Indice des producteurs mondiaux d'acier et de minerai de fer.",
+     "impact": "Baromètre des dépenses d'infrastructure, de l'automobile et de la construction ; sensible au cycle chinois."},
+    {"ticker": "ALI=F", "nom": "Aluminium", "groupe": "materiaux", "dec": 0, "unite": " $", "secteur": "Basic Materials",
+     "description": "Métal léger clé pour l'aéronautique, l'emballage, l'automobile et les câbles électriques.",
+     "impact": "Fortement dépendant des prix de l'électricité ; une hausse favorise les fonderies intégrées à bas coût énergétique."},
+    {"ticker": "PL=F", "nom": "Platine", "groupe": "materiaux", "dec": 0, "unite": " $", "secteur": "Basic Materials",
+     "description": "Métal du groupe platine utilisé dans la catalyse industrielle, l'hydrogène et la joaillerie.",
+     "impact": "Lié à l'activité industrielle européenne/asiatique et aux perspectives des technologies d'électrolyse."},
+    {"ticker": "PA=F", "nom": "Palladium", "groupe": "materiaux", "dec": 0, "unite": " $", "secteur": "Basic Materials",
+     "description": "Métal industriel principalement utilisé dans les pots catalytiques des véhicules thermiques et hybrides.",
+     "impact": "Reflète le rythme de production automobile mondiale et la substitution progressive vers l'électrique."},
+    {"ticker": "LIT", "nom": "Lithium & Batteries", "groupe": "materiaux", "dec": 1, "unite": " $", "secteur": "Basic Materials",
+     "description": "ETF couvrant l'extraction de lithium et la chaîne de valeur des batteries électriques.",
+     "impact": "Mesure l'équilibre offre/demande des véhicules électriques et du stockage stationnaire d'énergie."},
+    {"ticker": "REMX", "nom": "Terres rares", "groupe": "materiaux", "dec": 1, "unite": " $", "secteur": "Basic Materials",
+     "description": "Acteurs de l'extraction et du raffinage des terres rares et métaux stratégiques (aimants, défense).",
+     "impact": "Très sensible aux tensions géopolitiques et à la réindustrialisation des chaînes d'approvisionnement critiques."},
+    {"ticker": "CUT", "nom": "Bois & Papier", "groupe": "materiaux", "dec": 1, "unite": " $", "secteur": "Basic Materials",
+     "description": "Panier mondial de producteurs de bois d'œuvre, pâte à papier et emballages.",
+     "impact": "Suit la santé du secteur de la construction résidentielle et la demande de carton liée au commerce électronique."},
+    {"ticker": "PICK", "nom": "Métaux & Mines", "groupe": "materiaux", "dec": 1, "unite": " $", "secteur": "Basic Materials",
+     "description": "ETF mondial des géants miniers diversifiés (fer, cuivre, nickel, zinc) hors or.",
+     "impact": "Reflète l'investissement mondial en infrastructures et la demande industrielle des pays émergents."},
+    {"ticker": "PHO", "nom": "Eau & Infrastructures", "groupe": "materiaux", "dec": 1, "unite": " $", "secteur": "Utilities",
+     "description": "Entreprises spécialisées dans le traitement, la distribution et les équipements hydrauliques.",
+     "impact": "Thématique défensive portée par les plans de modernisation des réseaux d'eau et le besoin industriel."},
+
+    # Groupe agriculture : Agriculture & engrais (7)
+    {"ticker": "ZW=F", "nom": "Blé", "groupe": "agriculture", "dec": 0, "unite": " ¢", "secteur": "Consumer Defensive",
+     "description": "Contrat à terme sur le blé coté à Chicago (CBOT), en cents par boisseau.",
+     "impact": "Une flambée accroît les coûts d'intrants de l'agroalimentaire mais soutient les revenus agricoles et l'agrobusiness."},
+    {"ticker": "ZC=F", "nom": "Maïs", "groupe": "agriculture", "dec": 0, "unite": " ¢", "secteur": "Consumer Defensive",
+     "description": "Contrat de référence sur le maïs, utilisé pour l'alimentation animale, l'amidon et l'éthanol.",
+     "impact": "Influencé par la météo et le prix de l'énergie ; un repli allège les marges des transformateurs alimentaires."},
+    {"ticker": "ZS=F", "nom": "Soja", "groupe": "agriculture", "dec": 0, "unite": " ¢", "secteur": "Consumer Defensive",
+     "description": "Oléagineux majeur pour les protéines animales, les huiles végétales et le biodiesel.",
+     "impact": "Baromètre des échanges agricoles Amériques-Asie et des marges de trituration agro-industrielle."},
+    {"ticker": "KC=F", "nom": "Café", "groupe": "agriculture", "dec": 1, "unite": " ¢", "secteur": "Consumer Defensive",
+     "description": "Contrat sur le café Arabica (ICE), référence des torréfacteurs mondiaux.",
+     "impact": "Une hausse prolongée comprime les marges des acteurs de la distribution alimentaire et des boissons."},
+    {"ticker": "SB=F", "nom": "Sucre", "groupe": "agriculture", "dec": 1, "unite": " ¢", "secteur": "Consumer Defensive",
+     "description": "Sucre brut mondial (n°11), lié à la consommation alimentaire et à la production d'éthanol au Brésil.",
+     "impact": "Renchérit le coût des matières premières des confiseurs et fabricants de boissons."},
+    {"ticker": "CC=F", "nom": "Cacao", "groupe": "agriculture", "dec": 0, "unite": " $", "secteur": "Consumer Defensive",
+     "description": "Contrat à terme sur les fèves de cacao, sensible aux récoltes d'Afrique de l'Ouest.",
+     "impact": "Les tensions d'offre pèsent directement sur la rentabilité des chocolatiers et groupes agroalimentaires."},
+    {"ticker": "MOO", "nom": "Agrobusiness & Engrais", "groupe": "agriculture", "dec": 1, "unite": " $", "secteur": "Basic Materials",
+     "description": "ETF regroupant producteurs d'engrais, semenciers, machinisme agricole et négoce.",
+     "impact": "Bénéficie de prix agricoles élevés incitant les exploitants à investir dans les rendements et les engrais."},
+
+    # Groupe secteurs : Fret & baromètres sectoriels (11)
+    {"ticker": "BDRY", "nom": "Fret maritime", "groupe": "secteurs", "dec": 2, "unite": " $", "secteur": "Industrials",
+     "description": "Indice reflétant les tarifs d'affrètement du vrac sec maritime (minerai, charbon, céréales).",
+     "impact": "Indicateur avancé du commerce physique mondial ; soutient les armateurs mais renchérit les importations."},
+    {"ticker": "IYT", "nom": "Transports & Logistique", "groupe": "secteurs", "dec": 1, "unite": " $", "secteur": "Industrials",
+     "description": "ETF des transporteurs ferroviaires, routiers, aériens et messageries américaines (théorie de Dow).",
+     "impact": "Confirme la vitalité de l'économie réelle et de la circulation des marchandises entre producteurs et consommateurs."},
+    {"ticker": "^SOX", "nom": "Semi-conducteurs", "groupe": "secteurs", "dec": 0, "unite": "", "secteur": "Technology",
+     "description": "Indice PHLX Semiconductor regroupant concepteurs, fondeurs et équipementiers de puces.",
+     "impact": "Moteur cyclique de la technologie mondiale, porté par l'IA, les centres de données et l'électronique."},
+    {"ticker": "IGV", "nom": "Logiciels & Cloud", "groupe": "secteurs", "dec": 1, "unite": " $", "secteur": "Technology",
+     "description": "Panier d'éditeurs de logiciels d'entreprise, cybersécurité et plateformes SaaS.",
+     "impact": "Mesure l'appétit des entreprises pour les dépenses IT récurrentes et la valorisation des flux longs."},
+    {"ticker": "ITA", "nom": "Aéro & Défense", "groupe": "secteurs", "dec": 1, "unite": " $", "secteur": "Industrials",
+     "description": "ETF des grands maîtres d'œuvre aéronautiques et de défense.",
+     "impact": "Porté par les carnets de commandes aéronautiques civils et la hausse des budgets de défense occidentaux."},
+    {"ticker": "XLF", "nom": "Banques US", "groupe": "secteurs", "dec": 1, "unite": " $", "secteur": "Financial Services",
+     "description": "Secteur financier américain (banques universelles, assureurs, gestionnaires d'actifs).",
+     "impact": "Profite d'une pente de taux positive, d'une croissance saine du crédit et de la reprise des fusions-acquisitions."},
+    {"ticker": "ITB", "nom": "Construction US", "groupe": "secteurs", "dec": 1, "unite": " $", "secteur": "Consumer Cyclical",
+     "description": "Constructeurs immobiliers résidentiels et fournisseurs de matériaux de bâtiment.",
+     "impact": "Très réactif aux taux hypothécaires et aux mises en chantier ; indicateur avancé du cycle domestique."},
+    {"ticker": "VNQ", "nom": "Immobilier / REITs", "groupe": "secteurs", "dec": 1, "unite": " $", "secteur": "Real Estate",
+     "description": "Foncières cotées américaines (logistique, bureaux, commerce, résidentiel, tours télécoms).",
+     "impact": "Classe d'actifs de rendement très sensible aux taux longs ; rebondit dès que les rendements obligataires refluent."},
+    {"ticker": "XBI", "nom": "Biotech", "groupe": "secteurs", "dec": 1, "unite": " $", "secteur": "Healthcare",
+     "description": "Indice équipondéré des sociétés de biotechnologie en phase clinique ou commerciale.",
+     "impact": "Forte sensibilité aux conditions de financement et aux opérations de rachat par les grands laboratoires."},
+    {"ticker": "XLP", "nom": "Conso. défensive", "groupe": "secteurs", "dec": 1, "unite": " $", "secteur": "Consumer Defensive",
+     "description": "Biens de consommation courante (alimentation, boissons, hygiène, distribution essentielle).",
+     "impact": "Surperforme généralement en phase de ralentissement économique grâce à la stabilité des volumes et des dividendes."},
+    {"ticker": "XLY", "nom": "Conso. cyclique", "groupe": "secteurs", "dec": 1, "unite": " $", "secteur": "Consumer Cyclical",
+     "description": "Distribution discrétionnaire, e-commerce, automobile, hôtellerie et loisirs.",
+     "impact": "Son ratio face à XLP mesure la confiance des ménages et l'orientation cyclique du marché actions."},
 ]
 
 
 def _recuperer_macro_direct() -> list:
-    """Télécharge en direct les 30 indicateurs macro/matières premières sans aucun cache SQLite."""
-    tickers = [m["ticker"] for m in MACRO_INDICATEURS]
+    """Télécharge en direct les 49 indicateurs macro/matières premières sur 1 an sans cache SQLite."""
+    tickers = [m["ticker"] for m in MACRO_ACTIFS]
     df = yf.download(
         tickers,
-        period="35d",
+        period="1y",
         interval="1d",
         group_by="ticker",
         auto_adjust=True,
@@ -464,10 +586,15 @@ def _recuperer_macro_direct() -> list:
     )
 
     items = []
-    for ind in MACRO_INDICATEURS:
+    for ind in MACRO_ACTIFS:
         tk = ind["ticker"]
         prix = None
+        var_1j = None
         var_1m = None
+        var_1a = None
+        min_52s = None
+        max_52s = None
+        spark = []
         try:
             serie = None
             if df is not None and not df.empty:
@@ -481,16 +608,47 @@ def _recuperer_macro_direct() -> list:
 
             if serie is not None and len(serie) >= 1:
                 dernier = float(serie.iloc[-1])
-                prec = float(serie.iloc[max(0, len(serie) - 22)])
                 if math.isfinite(dernier):
                     prix = dernier
-                if math.isfinite(dernier) and math.isfinite(prec) and prec != 0:
-                    v = (dernier - prec) / prec * 100.0
-                    if math.isfinite(v):
-                        var_1m = v
+
+                if len(serie) >= 2:
+                    avant_dernier = float(serie.iloc[-2])
+                    if math.isfinite(dernier) and math.isfinite(avant_dernier) and avant_dernier != 0:
+                        v1j = (dernier - avant_dernier) / avant_dernier * 100.0
+                        if math.isfinite(v1j):
+                            var_1j = v1j
+
+                prec_1m = float(serie.iloc[max(0, len(serie) - 22)])
+                if math.isfinite(dernier) and math.isfinite(prec_1m) and prec_1m != 0:
+                    v1m = (dernier - prec_1m) / prec_1m * 100.0
+                    if math.isfinite(v1m):
+                        var_1m = v1m
+
+                prec_1a = float(serie.iloc[0])
+                if math.isfinite(dernier) and math.isfinite(prec_1a) and prec_1a != 0:
+                    v1a = (dernier - prec_1a) / prec_1a * 100.0
+                    if math.isfinite(v1a):
+                        var_1a = v1a
+
+                lo = float(serie.min())
+                hi = float(serie.max())
+                if math.isfinite(lo):
+                    min_52s = lo
+                if math.isfinite(hi):
+                    max_52s = hi
+
+                for v in serie.iloc[-30:]:
+                    fv = float(v)
+                    if math.isfinite(fv):
+                        spark.append(round(fv, 4))
         except Exception:
             prix = None
+            var_1j = None
             var_1m = None
+            var_1a = None
+            min_52s = None
+            max_52s = None
+            spark = []
 
         items.append({
             "ticker": tk,
@@ -498,15 +656,23 @@ def _recuperer_macro_direct() -> list:
             "groupe": ind["groupe"],
             "dec": ind["dec"],
             "unite": ind["unite"],
+            "secteur": ind.get("secteur"),
+            "description": ind["description"],
+            "impact": ind["impact"],
             "prix": prix,
+            "var_1j": var_1j,
             "var_1m": var_1m,
+            "var_1a": var_1a,
+            "min_52s": min_52s,
+            "max_52s": max_52s,
+            "spark": spark,
         })
     return items
 
 
 @router.get("/api/macro")
 async def api_macro_direct(request: Request):
-    """Retourne les 30 indicateurs macroéconomiques, matières premières et sectoriels en direct."""
+    """Retourne les 49 indicateurs macroéconomiques, matières premières et sectoriels en direct."""
     user = await get_current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Connexion requise")

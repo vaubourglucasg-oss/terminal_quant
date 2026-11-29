@@ -788,10 +788,12 @@ $(function () {
   };
 
   // ---------- Colonne latérale droite : Contexte de marché en direct ----------
+  const macroRail = document.querySelector('.macro-rail');
   const macroListes = {
     macro: document.getElementById('macro-list-macro'),
     energie: document.getElementById('macro-list-energie'),
     materiaux: document.getElementById('macro-list-materiaux'),
+    agriculture: document.getElementById('macro-list-agriculture'),
     secteurs: document.getElementById('macro-list-secteurs'),
   };
   const btnMajMacro = document.getElementById('btn-maj-macro');
@@ -812,12 +814,45 @@ $(function () {
     });
   }
 
+  function formaterVarMacro(val) {
+    if (val === null || val === undefined || !Number.isFinite(Number(val))) {
+      return { texte: '—', classe: '' };
+    }
+    const v = Number(val);
+    const signe = v > 0 ? '+' : '';
+    return {
+      texte: `${signe}${formaterNombreFr(v, 1)} %`,
+      classe: v > 0 ? 'pos' : (v < 0 ? 'neg' : ''),
+    };
+  }
+
+  function genererSparklineSvg(spark, estPositif) {
+    if (!Array.isArray(spark) || spark.length < 2) {
+      return '';
+    }
+    const min = Math.min(...spark);
+    const max = Math.max(...spark);
+    const span = max - min || 1;
+    const w = 210;
+    const h = 36;
+    const pad = 3;
+    const pts = spark.map((v, i) => {
+      const x = (i / (spark.length - 1)) * w;
+      const y = h - pad - ((v - min) / span) * (h - pad * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    const couleur = estPositif ? 'var(--vert)' : 'var(--rouge)';
+    return `<svg class="macro-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">`
+      + `<polyline fill="none" stroke="${couleur}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" points="${pts}"/>`
+      + `</svg>`;
+  }
+
   function appliquerFiltreMacro() {
     if (!inputFiltreMacro) return;
     const terme = normaliserTexteMacro(inputFiltreMacro.value.trim());
     document.querySelectorAll('.macro-groupe').forEach(section => {
       let visibles = 0;
-      section.querySelectorAll('.macro-item').forEach(li => {
+      section.querySelectorAll('.macro-row').forEach(li => {
         const cible = li.dataset.recherche || '';
         const ok = !terme || cible.includes(terme);
         li.style.display = ok ? '' : 'none';
@@ -825,6 +860,34 @@ $(function () {
       });
       section.style.display = visibles > 0 || !terme ? '' : 'none';
     });
+  }
+
+  function basculerDetailMacro(itemEl) {
+    if (!itemEl || !macroRail) return;
+    const detail = itemEl.nextElementSibling;
+    if (!detail || !detail.classList.contains('macro-detail')) return;
+    const etaitOuvert = itemEl.classList.contains('ouvert');
+
+    macroRail.querySelectorAll('.macro-item.ouvert').forEach(autre => {
+      if (autre !== itemEl) {
+        autre.classList.remove('ouvert');
+        autre.setAttribute('aria-expanded', 'false');
+        const autreDetail = autre.nextElementSibling;
+        if (autreDetail && autreDetail.classList.contains('macro-detail')) {
+          autreDetail.style.display = 'none';
+        }
+      }
+    });
+
+    if (etaitOuvert) {
+      itemEl.classList.remove('ouvert');
+      itemEl.setAttribute('aria-expanded', 'false');
+      detail.style.display = 'none';
+    } else {
+      itemEl.classList.add('ouvert');
+      itemEl.setAttribute('aria-expanded', 'true');
+      detail.style.display = 'flex';
+    }
   }
 
   async function chargerContexteMacro() {
@@ -846,27 +909,53 @@ $(function () {
 
         const dec = Number.isInteger(item.dec) ? item.dec : 1;
         const unite = item.unite || '';
-        const prixTxt = item.prix !== null && item.prix !== undefined && Number.isFinite(Number(item.prix))
-          ? `${formaterNombreFr(item.prix, dec)}${unite}`
-          : '—';
+        const prixValide = item.prix !== null && item.prix !== undefined && Number.isFinite(Number(item.prix));
+        const prixTxt = prixValide ? `${formaterNombreFr(item.prix, dec)}${unite}` : '—';
 
-        let varTxt = '—';
-        let varCls = '';
-        if (item.var_1m !== null && item.var_1m !== undefined && Number.isFinite(Number(item.var_1m))) {
-          const v = Number(item.var_1m);
-          const signe = v > 0 ? '+' : '';
-          varTxt = `${signe}${formaterNombreFr(v, 1)} %`;
-          if (v > 0) varCls = 'pos';
-          else if (v < 0) varCls = 'neg';
+        const v1j = formaterVarMacro(item.var_1j);
+        const v1m = formaterVarMacro(item.var_1m);
+        const v1a = formaterVarMacro(item.var_1a);
+
+        const minOk = item.min_52s !== null && item.min_52s !== undefined && Number.isFinite(Number(item.min_52s));
+        const maxOk = item.max_52s !== null && item.max_52s !== undefined && Number.isFinite(Number(item.max_52s));
+        let posPct = 50;
+        if (prixValide && minOk && maxOk && Number(max_52s = item.max_52s) > Number(item.min_52s)) {
+          posPct = ((Number(item.prix) - Number(item.min_52s)) / (Number(item.max_52s) - Number(item.min_52s))) * 100;
+          posPct = Math.max(0, Math.min(100, posPct));
         }
+        const minTxt = minOk ? `${formaterNombreFr(item.min_52s, dec)}${unite}` : '—';
+        const maxTxt = maxOk ? `${formaterNombreFr(item.max_52s, dec)}${unite}` : '—';
+
+        const estPos = item.var_1m !== null && item.var_1m !== undefined ? Number(item.var_1m) >= 0 : true;
+        const svgHtml = genererSparklineSvg(item.spark, estPos);
+        const btnSecteurHtml = item.secteur
+          ? `<button type="button" class="macro-filtrer-secteur" data-secteur="${esc(item.secteur)}">Filtrer le tableau (${esc(SECTEURS_FR[item.secteur] || item.secteur)})</button>`
+          : '';
 
         const li = document.createElement('li');
-        li.className = 'macro-item';
-        li.dataset.recherche = normaliserTexteMacro(`${item.nom || ''} ${item.ticker || ''}`);
-        li.title = `${item.nom || ''} (${item.ticker || ''}) — Variation sur 1 mois`;
-        li.innerHTML = `<span class="macro-item-nom">${esc(item.nom || item.ticker)}</span>`
+        li.className = 'macro-row';
+        li.dataset.recherche = normaliserTexteMacro(`${item.nom || ''} ${item.ticker || ''} ${item.description || ''}`);
+        li.innerHTML = `<div class="macro-item" role="button" tabindex="0" aria-expanded="false" title="Cliquer pour afficher l'analyse de ${esc(item.nom || item.ticker)}">`
+          + `<span class="macro-item-nom"><span class="macro-chevron" aria-hidden="true">▸</span><span>${esc(item.nom || item.ticker)}</span></span>`
           + `<span class="macro-item-val"><span class="macro-prix">${esc(prixTxt)}</span>`
-          + `<span class="macro-var ${varCls}">${esc(varTxt)}</span></span>`;
+          + `<span class="macro-var ${v1m.classe}">${esc(v1m.texte)}</span></span>`
+          + `</div>`
+          + `<div class="macro-detail" style="display: none;">`
+          + `<div class="macro-detail-tete"><span>${esc(item.ticker || '')}</span><span>Tendance 30 séances</span></div>`
+          + svgHtml
+          + `<div class="macro-metriques">`
+          + `<div><span>1J</span><strong class="${v1j.classe}">${esc(v1j.texte)}</strong></div>`
+          + `<div><span>1M</span><strong class="${v1m.classe}">${esc(v1m.texte)}</strong></div>`
+          + `<div><span>1A</span><strong class="${v1a.classe}">${esc(v1a.texte)}</strong></div>`
+          + `</div>`
+          + `<div class="macro-range">`
+          + `<div class="macro-range-bornes"><span>Min 52s : ${esc(minTxt)}</span><span>Max 52s : ${esc(maxTxt)}</span></div>`
+          + `<div class="macro-range-barre"><span class="macro-range-curseur" style="left: ${posPct.toFixed(1)}%;"></span></div>`
+          + `</div>`
+          + `<p class="macro-texte"><strong>Rôle :</strong> ${esc(item.description || '')}</p>`
+          + `<p class="macro-texte"><strong>Impact actions :</strong> ${esc(item.impact || '')}</p>`
+          + btnSecteurHtml
+          + `</div>`;
         ul.appendChild(li);
       });
 
@@ -880,6 +969,33 @@ $(function () {
     } finally {
       if (btnMajMacro) btnMajMacro.disabled = false;
     }
+  }
+
+  if (macroRail) {
+    macroRail.addEventListener('click', e => {
+      const btnSecteur = e.target.closest('.macro-filtrer-secteur');
+      if (btnSecteur) {
+        const sect = btnSecteur.dataset.secteur || '';
+        const sel = $('#f-secteur');
+        if (sel.length && sect) {
+          sel.val(sect).trigger('change');
+          document.querySelector('.tableau')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        return;
+      }
+      if (e.target.closest('.macro-detail')) return;
+      const itemEl = e.target.closest('.macro-item');
+      if (itemEl) basculerDetailMacro(itemEl);
+    });
+
+    macroRail.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const itemEl = e.target.closest('.macro-item');
+      if (itemEl) {
+        e.preventDefault();
+        basculerDetailMacro(itemEl);
+      }
+    });
   }
 
   if (btnMajMacro) {
