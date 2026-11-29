@@ -13,33 +13,41 @@
 </head>
 <body>
     <div class="topbar">
-        <h1 style="font-size: 1.1rem; margin: 0; font-weight: 500;">Screener Actif : <span style="color: var(--marine);">{{ indice }}</span></h1>
-        
-        <div style="font-size: 0.85em; color: var(--muted);" id="progressText">
-            <i class="fa-solid fa-circle-notch fa-spin"></i> Traitement...
+        <div class="topbar-gauche">
+            <h1 class="topbar-titre">Screener Actif : <span style="color: var(--marine);">{{ indice }}</span></h1>
+            <span id="topbar-status" class="topbar-status">Chargement…</span>
         </div>
 
-        <button type="button" class="theme-btn" data-open-search title="Recherche rapide globale (Ctrl+K)">
-            <i class="fa-solid fa-magnifying-glass"></i> Rechercher <kbd class="kbd-hint">Ctrl K</kbd>
-        </button>
+        <div class="topbar-actions">
+            <button type="button" class="theme-btn" data-open-search title="Recherche rapide globale (Ctrl+K)">
+                <i class="fa-solid fa-magnifying-glass"></i><span>Rechercher</span><kbd class="kbd-hint">Ctrl K</kbd>
+            </button>
 
-        <a id="btn-mindmap" class="theme-btn" href="/mindmap" target="_blank" rel="noopener"><i class="fa-solid fa-diagram-project"></i> Carte M&amp;A</a>
-         
-        <button id="themeToggleBtn" class="theme-btn" type="button" aria-label="Changer de thème">
-            <i class="fa-solid fa-moon" id="themeIcon"></i> <span id="themeText">Sombre</span>
-        </button>
+            <a id="btn-mindmap" class="theme-btn" href="/mindmap" target="_blank" rel="noopener">
+                <i class="fa-solid fa-diagram-project"></i><span>Carte M&amp;A</span>
+            </a>
 
-        {% if user %}
-        <span style="font-size: 0.85rem; color: var(--muted); display: inline-flex; align-items: center; gap: 8px;">
-            <i class="fa-solid fa-user"></i> {{ user.email }}
+            <button type="button" id="btn-guide" class="theme-btn" title="Ouvrir le guide des indicateurs financiers">
+                <i class="fa-solid fa-book-open"></i><span>Guide</span>
+            </button>
+
+            <button id="themeToggleBtn" class="theme-btn" type="button" aria-label="Changer de thème">
+                <i class="fa-solid fa-moon" id="themeIcon"></i><span id="themeText">Sombre</span>
+            </button>
+
+            {% if user %}
+            <span class="topbar-sep" aria-hidden="true"></span>
+            <span class="topbar-user" title="{{ user.email }}">
+                <i class="fa-solid fa-user"></i><span class="topbar-user-email">{{ user.email }}</span>
+            </span>
             {% if user.role == 'admin' %}
-            <a href="/admin" class="theme-btn" style="text-decoration:none; font-size:0.8rem; padding: 4px 8px;">Admin</a>
+            <a href="/admin" class="theme-btn"><span>Admin</span></a>
             {% endif %}
-        </span>
-        <form method="POST" action="/logout" style="display:inline; margin:0;">
-            <button type="submit" class="theme-btn" style="font-size:0.8rem; cursor:pointer; padding: 4px 8px;">Déconnexion</button>
-        </form>
-        {% endif %}
+            <form method="POST" action="/logout" style="display:inline; margin:0;">
+                <button type="submit" class="theme-btn"><span>Déconnexion</span></button>
+            </form>
+            {% endif %}
+        </div>
     </div>
 
 <div class="app">
@@ -120,13 +128,13 @@
                     <option value="CONSERVER">Conserver</option><option value="VENTE">Vente</option>
                 </select>
             </label>
-            <label>Score minimum <input type="number" id="f-score" min="0" max="100" placeholder="ex. 60"></label>
-            <label>PER maximum <input type="number" id="f-per" placeholder="ex. 18"></label>
-            <label>ROIC minimum (%) <input type="number" id="f-roic" placeholder="ex. 12"></label>
-            <label>Marge de sécurité min. (%) <input type="number" id="f-marge" placeholder="ex. 15"></label>
-            <label>Piotroski minimum (sur 9) <input type="number" id="f-pio" min="0" max="9" placeholder="ex. 6"></label>
-            <label>Rendement dividende min. (%) <input type="number" id="f-div" step="0.1" placeholder="ex. 3"></label>
-            <label>Risque de faillite
+            <label><span>Score minimum <button type="button" class="aide-terme" data-terme="score" aria-label="Explication Score composite">?</button></span> <input type="number" id="f-score" min="0" max="100" placeholder="ex. 60"></label>
+            <label><span>PER maximum <button type="button" class="aide-terme" data-terme="per" aria-label="Explication PER">?</button></span> <input type="number" id="f-per" placeholder="ex. 18"></label>
+            <label><span>ROIC minimum (%) <button type="button" class="aide-terme" data-terme="roic" aria-label="Explication ROIC">?</button></span> <input type="number" id="f-roic" placeholder="ex. 12"></label>
+            <label><span>Marge de sécurité min. (%) <button type="button" class="aide-terme" data-terme="marge_secu" aria-label="Explication Marge de sécurité">?</button></span> <input type="number" id="f-marge" placeholder="ex. 15"></label>
+            <label><span>Piotroski minimum (sur 9) <button type="button" class="aide-terme" data-terme="piotroski" aria-label="Explication Score de Piotroski">?</button></span> <input type="number" id="f-pio" min="0" max="9" placeholder="ex. 6"></label>
+            <label><span>Rendement dividende min. (%) <button type="button" class="aide-terme" data-terme="div_yield" aria-label="Explication Rendement du dividende">?</button></span> <input type="number" id="f-div" step="0.1" placeholder="ex. 3"></label>
+            <label><span>Risque de faillite <button type="button" class="aide-terme" data-terme="altman" aria-label="Explication Score Z d'Altman">?</button></span>
                 <select id="f-altman"><option value="">Tous</option><option value="sain">Hors zone de détresse</option></select>
             </label>
             <label>Listes de suivi
@@ -183,6 +191,7 @@
 <script src="https://cdn.datatables.net/buttons/2.4.1/js/dataTables.buttons.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.html5.min.js"></script>
+<script src="/static/glossaire.js"></script>
 <script src="/static/dashboard.js"></script>
 <script src="/static/compare.js"></script>
 <script src="/static/parametres.js"></script>

@@ -130,9 +130,16 @@ $(function () {
       }
     }).catch(() => {});
 
-  function colNum(champ, titre, aide, d, suf, classeFn) {
+  function aideTerme(cle) {
+    if (!cle || !(window.GLOSSAIRE_FINANCIER && window.GLOSSAIRE_FINANCIER[cle])) return '';
+    const g = window.GLOSSAIRE_FINANCIER[cle];
+    return `<button type="button" class="aide-terme" data-terme="${esc(cle)}" title="Voir l'explication : ${esc(g.titre)}" aria-label="Explication ${esc(g.titre)}">?</button>`;
+  }
+
+  function colNum(champ, titre, aide, d, suf, classeFn, cleGlossaire) {
     return {
-      data: champ, defaultContent: '', className: 'num', title: `<span title="${esc(aide)}">${titre}</span>`,
+      data: champ, defaultContent: '', className: 'num',
+      title: `<span title="${esc(aide)}">${titre}${aideTerme(cleGlossaire || champ)}</span>`,
       render: (v, type, r) => {
         if (type === 'export') return vide(v) ? '' : v;
         if (type !== 'display') return vide(v) ? -1e12 : v;
@@ -141,7 +148,8 @@ $(function () {
     };
   }
 
-  const dl = (label, valeur, aide) => `<div><dt title="${esc(aide || '')}">${label}</dt><dd>${valeur}</dd></div>`;
+  const dl = (label, valeur, aide, cleGlossaire) =>
+    `<div><dt title="${esc(aide || '')}">${label}${aideTerme(cleGlossaire)}</dt><dd>${valeur}</dd></div>`;
 
   const COLONNES = [
     { data: null, orderable: false, className: 't-g', title: '', width: '58px',
@@ -154,7 +162,7 @@ $(function () {
         return `<i class="etoile ${actif ? 'actif' : ''}" data-ticker="${esc(r.ticker)}" role="button" tabindex="0" aria-label="Gérer les listes de suivi" title="${esc(tipEtoile)}">${labelEtoile}</i>`
           + `<button type="button" class="cmp ${(window.Quant && window.Quant.cmpSel || []).includes(r.ticker) ? 'actif' : ''}" data-ticker="${esc(r.ticker)}" title="Ajouter au comparateur" aria-label="Comparer ${esc(r.ticker)}">⇄</button>`;
       } },
-    { data: 'ticker', className: 't-g', title: 'Titre',
+    { data: 'ticker', className: 't-g col-titre', title: 'Titre',
       render: (v, type, r) => type === 'display' ? `<div class="titre"><strong>${esc(v)}</strong><span title="${esc(r.nom)}">${esc(r.nom)}</span></div>`
         : (type === 'filter' ? `${v} ${r.nom}` : v) },
     { data: 'secteur', className: 't-g', title: 'Secteur',
@@ -167,7 +175,7 @@ $(function () {
     { data: 'prix', defaultContent: '', className: 'num', title: 'Cours',
       render: (v, type, r) => type === 'display' ? `${fmt(v, 2)} <small>${esc(r.devise)}</small>` : (vide(v) ? -1e12 : v) },
     { data: 'score', defaultContent: '', className: 'num',
-      title: '<span title="Rang percentile (0-100) du score composite parmi les titres analysés de ce marché. 90 = parmi les 10 % meilleurs.">Score</span>',
+      title: `<span title="Rang percentile (0-100) du score composite parmi les titres analysés de ce marché. 90 = parmi les 10 % meilleurs.">Score${aideTerme('score')}</span>`,
       render: (v, type) => {
         if (type === 'export') return vide(v) ? '' : v;
         if (type !== 'display') return vide(v) ? -1 : v;
@@ -175,7 +183,7 @@ $(function () {
         return `<span class="score ${v >= 75 ? 'haut' : (v <= 30 ? 'bas' : 'moy')}">${v}</span>`;
       } },
     { data: null, orderable: false, className: 'num',
-      title: '<span title="Profil du titre. De gauche à droite : Valorisation, Qualité, Croissance, Risque (haut = plus sûr), Momentum. Chaque barre est un percentile.">Profil</span>',
+      title: `<span title="Profil du titre. De gauche à droite : Valorisation, Qualité, Croissance, Risque (haut = plus sûr), Momentum. Chaque barre est un percentile.">Profil${aideTerme('profil')}</span>`,
       render: (d, type, r) => {
         if (type !== 'display') return '';
         const noms = ['Valorisation', 'Qualité', 'Croissance', 'Risque (haut = sûr)', 'Momentum'];
@@ -185,15 +193,17 @@ $(function () {
             : `<i style="height:${Math.max(3, Math.round(v * 0.22))}px" title="${noms[i]} : ${v}/100"></i>`;
         }).join('') + '</span>';
       } },
-    { data: 'signal', defaultContent: '', className: 't-g', title: '<span title="Signal relatif à l\'indice : meilleurs scores + garde-fous (risque, détresse, marge de sécurité). Ce n\'est pas un conseil en investissement.">Signal</span>',
+    { data: 'signal', defaultContent: '', className: 't-g',
+      title: `<span title="Signal relatif à l'indice : meilleurs scores + garde-fous (risque, détresse, marge de sécurité). Ce n'est pas un conseil en investissement.">Signal${aideTerme('signal')}</span>`,
       render: (v, type) => {
         if (type !== 'display') return v || '';
         if (!v) return '<span class="nd">…</span>';
         const c = v.startsWith('ACHAT') ? 'pos' : (v === 'VENTE' ? 'neg' : (v === 'INSUFFISANT' ? 'nd' : ''));
         return `<span class="signal ${c}">${esc(v)}</span>`;
       } },
-    colNum('marge_secu', 'Marge séc.', 'Marge de sécurité = (valeur estimée − cours) / valeur estimée.', 1, ' %', v => v > 15 ? 'pos' : (v < 0 ? 'neg' : '')),
-    { data: 'valo_base', defaultContent: '', className: 'num', title: '<span title="Valeur par action, scénario central.">Valeur estimée</span>',
+    colNum('marge_secu', 'Marge séc.', 'Marge de sécurité = (valeur estimée − cours) / valeur estimée.', 1, ' %', v => v > 15 ? 'pos' : (v < 0 ? 'neg' : ''), 'marge_secu'),
+    { data: 'valo_base', defaultContent: '', className: 'num',
+      title: `<span title="Valeur par action, scénario central.">Valeur estimée${aideTerme('valo_base')}</span>`,
       render: (v, type, r) => {
         if (type === 'export') return vide(v) ? '' : v;
         if (type !== 'display') return vide(v) ? -1e12 : v;
@@ -201,12 +211,12 @@ $(function () {
         const fourchette = (!vide(r.valo_bear) && !vide(r.valo_bull)) ? `<br><small>${fmt(r.valo_bear, 0)} – ${fmt(r.valo_bull, 0)}</small>` : '';
         return `${fmt(v, 2)}${fourchette}`;
       } },
-    colNum('spread', 'ROIC − WACC', 'Création de valeur : rentabilité du capital investi moins coût du capital.', 1, ' pts', classeSigne),
-    colNum('fcf_yield', 'FCF yield', 'Free cash-flow / capitalisation boursière.', 1, ' %', classeSigne),
-    colNum('per', 'PER', 'Cours / bénéfice par action (12 derniers mois).', 1, ''),
-    colNum('cagr_ca', 'Croiss. CA 3 ans', 'Croissance annuelle moyenne du chiffre d\'affaires sur 3 ans.', 1, ' %', classeSigne),
-    colNum('vol', 'Volatilité', 'Volatilité annualisée sur 1 an.', 0, ' %'),
-    colNum('mom_12_1', 'Momentum 12-1', 'Performance sur 12 mois en excluant le dernier mois.', 0, ' %', classeSigne),
+    colNum('spread', 'ROIC − WACC', 'Création de valeur : rentabilité du capital investi moins coût du capital.', 1, ' pts', classeSigne, 'spread'),
+    colNum('fcf_yield', 'FCF yield', 'Free cash-flow / capitalisation boursière.', 1, ' %', classeSigne, 'fcf_yield'),
+    colNum('per', 'PER', 'Cours / bénéfice par action (12 derniers mois).', 1, '', null, 'per'),
+    colNum('cagr_ca', 'Croiss. CA 3 ans', 'Croissance annuelle moyenne du chiffre d\'affaires sur 3 ans.', 1, ' %', classeSigne, 'cagr_ca'),
+    colNum('vol', 'Volatilité', 'Volatilité annualisée sur 1 an.', 0, ' %', null, 'vol'),
+    colNum('mom_12_1', 'Momentum 12-1', 'Performance sur 12 mois en excluant le dernier mois.', 0, ' %', classeSigne, 'mom_12_1'),
     {
       data: null,
       defaultContent: '',
@@ -225,13 +235,28 @@ $(function () {
     }
   ];
 
+  const COLONNES_LIBELLES = [
+    'Actions', 'Titre', 'Secteur', 'Cours', 'Score', 'Profil', 'Signal',
+    'Marge séc.', 'Valeur estimée', 'ROIC − WACC', 'FCF yield', 'PER',
+    'Croiss. CA 3 ans', 'Volatilité', 'Momentum 12-1', 'Mise à jour'
+  ];
+  const COLONNES_SECONDAIRES = [2, 10, 12, 13, 14, 15];
+  let colonnesManuelles = false;
+
   const COLS_EXPORT = [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 
   const table = $('#tbl').DataTable({
     data: [], columns: COLONNES, pageLength: 100, order: [[4, 'desc']], autoWidth: false, deferRender: true, dom: 'Bfrtip',
     buttons: [
       { extend: 'csv', text: 'Exporter en CSV', exportOptions: { orthogonal: 'export', columns: COLS_EXPORT } },
-      { extend: 'excel', text: 'Exporter en Excel', exportOptions: { orthogonal: 'export', columns: COLS_EXPORT } }
+      { extend: 'excel', text: 'Exporter en Excel', exportOptions: { orthogonal: 'export', columns: COLS_EXPORT } },
+      {
+        text: 'Colonnes',
+        className: 'btn-colonnes',
+        action: function (_e, _dt, node) {
+          basculerMenuColonnes(node[0]);
+        }
+      }
     ],
     language: { search: 'Rechercher :', lengthMenu: '_MENU_ lignes', info: '_TOTAL_ titres affichés', infoEmpty: 'Aucun titre',
       infoFiltered: '(sur _MAX_)', emptyTable: 'Chargement depuis le cache…',
@@ -239,6 +264,81 @@ $(function () {
   });
 
   window.Quant.table = table;
+
+  /* ---------- Adaptation automatique & sélecteur manuel de colonnes ---------- */
+  function appliquerColonnesAdaptatives() {
+    if (colonnesManuelles) return;
+    const conteneur = document.querySelector('.tableau');
+    const largeur = conteneur ? conteneur.clientWidth : window.innerWidth;
+    const afficherSecondaires = largeur >= 1220;
+    let modifie = false;
+    COLONNES_SECONDAIRES.forEach(idx => {
+      const col = table.column(idx);
+      if (col.visible() !== afficherSecondaires) {
+        col.visible(afficherSecondaires, false);
+        modifie = true;
+      }
+    });
+    if (modifie) {
+      table.columns.adjust().draw(false);
+    }
+  }
+
+  function fermerMenuColonnes() {
+    $('#tq-cols-popover').remove();
+  }
+
+  function basculerMenuColonnes(boutonEl) {
+    if ($('#tq-cols-popover').length) {
+      fermerMenuColonnes();
+      return;
+    }
+    const itemsHtml = COLONNES_LIBELLES.map((nom, idx) => {
+      if (idx === 0 || idx === 1) return '';
+      const visible = table.column(idx).visible();
+      return `<label><input type="checkbox" class="tq-col-chk" data-col="${idx}" ${visible ? 'checked' : ''}><span>${esc(nom)}</span></label>`;
+    }).join('');
+
+    const pop = $(`
+      <div id="tq-cols-popover" class="cols-popover" role="dialog" aria-label="Affichage des colonnes">
+        <div class="cols-popover-tete">
+          <strong>Colonnes visibles</strong>
+          <button type="button" class="cols-popover-auto" title="Réactiver l'adaptation automatique à la largeur">Auto</button>
+        </div>
+        <div class="cols-popover-liste">${itemsHtml}</div>
+      </div>
+    `);
+    $('body').append(pop);
+
+    if (boutonEl) {
+      const rect = boutonEl.getBoundingClientRect();
+      let left = rect.left;
+      const top = rect.bottom + 6;
+      if (left + 235 > window.innerWidth - 12) left = Math.max(12, window.innerWidth - 247);
+      pop.css({ left: `${left}px`, top: `${top}px` });
+    }
+
+    pop.on('click', e => e.stopPropagation());
+    pop.find('.tq-col-chk').on('change', function () {
+      colonnesManuelles = true;
+      const idx = parseInt(this.dataset.col, 10);
+      table.column(idx).visible(this.checked, false);
+      table.columns.adjust().draw(false);
+    });
+    pop.find('.cols-popover-auto').on('click', function () {
+      colonnesManuelles = false;
+      appliquerColonnesAdaptatives();
+      fermerMenuColonnes();
+    });
+  }
+
+  const conteneurTableau = document.querySelector('.tableau');
+  if (conteneurTableau && typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => appliquerColonnesAdaptatives());
+    ro.observe(conteneurTableau);
+  }
+  window.addEventListener('resize', appliquerColonnesAdaptatives);
+  appliquerColonnesAdaptatives();
 
   /* ---------- Bannière d'isolation d'un titre (Ctrl+K) ---------- */
   function majBanniereFocus() {
@@ -560,37 +660,41 @@ $(function () {
     return `<div class="detail">
       <div class="detail-grille">
         <section><h4>Valorisation</h4><dl>
-          ${dl('Valeur estimée' + (r.methode_valo ? ' (' + esc(r.methode_valo) + ')' : ''), vide(r.valo_base) ? ND : fmt(r.valo_base, 2) + fourch, 'Scénario central')}
-          ${dl('Croissance que le cours suppose', gImp, 'DCF inversé')}
-          ${dl('Poids de la valeur terminale', fmt(r.part_vt, 0, ' %'))}
-          ${dl('Nombre de Graham (potentiel)', pot)}
-          ${dl('PER', fmt(r.per, 1))}${dl('EV / EBITDA', fmt(r.ev_ebitda, 1))}
-          ${dl('Rendement des bénéfices', fmt(r.earn_yield, 1, ' %'))}${dl('FCF yield', fmt(r.fcf_yield, 1, ' %'))}
-          ${dl('Rendement du dividende', fmt(r.div_yield, 2, ' %'))}
+          ${dl('Valeur estimée' + (r.methode_valo ? ' (' + esc(r.methode_valo) + ')' : ''), vide(r.valo_base) ? ND : fmt(r.valo_base, 2) + fourch, 'Scénario central', 'valo_base')}
+          ${dl('Marge de sécurité', fmt(r.marge_secu, 1, ' %'), 'Décote par rapport à la valeur estimée', 'marge_secu')}
+          ${dl('Croissance que le cours suppose', gImp, 'DCF inversé', 'g_implicite')}
+          ${dl('Poids de la valeur terminale', fmt(r.part_vt, 0, ' %'), '', 'part_vt')}
+          ${dl('Nombre de Graham (potentiel)', pot, '', 'graham')}
+          ${dl('PER', fmt(r.per, 1), '', 'per')}${dl('EV / EBITDA', fmt(r.ev_ebitda, 1), '', 'ev_ebitda')}
+          ${dl('Rendement des bénéfices', fmt(r.earn_yield, 1, ' %'), '', 'earn_yield')}${dl('FCF yield', fmt(r.fcf_yield, 1, ' %'), '', 'fcf_yield')}
+          ${dl('Rendement du dividende', fmt(r.div_yield, 2, ' %'), '', 'div_yield')}
         </dl></section>
         <section><h4>Rentabilité</h4><dl>
-          ${dl('ROIC', fmt(r.roic, 1, ' %'))}
-          ${dl('WACC', fmt(r.wacc, 1, ' %'))}${dl('Coût des fonds propres', fmt(r.ke, 1, ' %'))}
-          ${dl('ROIC − WACC', `<span class="${classeSigne(r.spread)}">${fmt(r.spread, 1, ' pts')}</span>`)}
-          ${dl('Marge opérationnelle', fmt(r.marge_op, 1, ' %'))}${dl('ROE', fmt(r.roe, 1, ' %'))}${dl('ROA', fmt(r.roa, 1, ' %'))}
+          ${dl('ROIC', fmt(r.roic, 1, ' %'), '', 'roic')}
+          ${dl('WACC', fmt(r.wacc, 1, ' %'), '', 'wacc')}${dl('Coût des fonds propres', fmt(r.ke, 1, ' %'), '', 'ke')}
+          ${dl('ROIC − WACC', `<span class="${classeSigne(r.spread)}">${fmt(r.spread, 1, ' pts')}</span>`, '', 'spread')}
+          ${dl('Marge opérationnelle', fmt(r.marge_op, 1, ' %'), '', 'marge_op')}${dl('ROE', fmt(r.roe, 1, ' %'), '', 'roe')}${dl('ROA', fmt(r.roa, 1, ' %'), '', 'roa')}
         </dl></section>
         <section><h4>Solidité et croissance</h4><dl>
-          ${dl('Dette nette / EBITDA', fmt(r.nd_ebitda, 1, ' x'))}
-          ${dl('Dette / fonds propres', fmt(r.de, 0, ' %'))}
-          ${dl('Altman Z', vide(r.altman) ? ND : fmt(r.altman, 2) + zone)}
-          ${dl('Piotroski', pio)}
-          ${dl('Croissance CA (3 ans)', fmt(r.cagr_ca, 1, ' %'))}${dl('Croissance FCF (3 ans)', fmt(r.cagr_fcf, 1, ' %'))}
+          ${dl('Dette nette / EBITDA', fmt(r.nd_ebitda, 1, ' x'), '', 'nd_ebitda')}
+          ${dl('Dette / fonds propres', fmt(r.de, 0, ' %'), '', 'de')}
+          ${dl('Altman Z', vide(r.altman) ? ND : fmt(r.altman, 2) + zone, '', 'altman')}
+          ${dl('Piotroski', pio, '', 'piotroski')}
+          ${dl('Croissance CA (3 ans)', fmt(r.cagr_ca, 1, ' %'), '', 'cagr_ca')}${dl('Croissance FCF (3 ans)', fmt(r.cagr_fcf, 1, ' %'), '', 'cagr_fcf')}
         </dl></section>
         <section><h4>Risque et tendance</h4><dl>
-          ${dl('Volatilité (1 an)', fmt(r.vol, 1, ' %'))}${dl('Baisse maximale (1 an)', fmt(r.mdd, 1, ' %'))}
-          ${dl('Rendement (1 an)', fmt(r.rdt_1a, 1, ' %'))}${dl('Sharpe / Sortino', `${fmt(r.sharpe, 2)} / ${fmt(r.sortino, 2)}`)}
-          ${dl('Bêta', beta)}
-          ${dl('Écart à la MM200', fmt(r.dist_ma200, 1, ' %'))}${dl('Écart au plus haut 52 sem.', fmt(r.dist_52w, 1, ' %'))}
-          ${dl('RSI (14)', fmt(r.rsi, 0))}
+          ${dl('Volatilité (1 an)', fmt(r.vol, 1, ' %'), '', 'vol')}${dl('Baisse maximale (1 an)', fmt(r.mdd, 1, ' %'), '', 'mdd')}
+          ${dl('Rendement (1 an)', fmt(r.rdt_1a, 1, ' %'))}${dl('Sharpe / Sortino', `${fmt(r.sharpe, 2)} / ${fmt(r.sortino, 2)}`, '', 'sharpe')}
+          ${dl('Sortino', fmt(r.sortino, 2), '', 'sortino')}${dl('Bêta', beta, '', 'beta')}
+          ${dl('Momentum 12-1', fmt(r.mom_12_1, 1, ' %'), '', 'mom_12_1')}
+          ${dl('Écart à la MM200', fmt(r.dist_ma200, 1, ' %'), '', 'dist_ma200')}${dl('Écart au plus haut 52 sem.', fmt(r.dist_52w, 1, ' %'), '', 'dist_52w')}
+          ${dl('RSI (14)', fmt(r.rsi, 0), '', 'rsi')}
         </dl></section>
         <section><h4>Notation</h4><dl>
-          ${dl('Valorisation / Qualité', `${fmt(r.valo, 0)} / ${fmt(r.qual, 0)}`)}${dl('Croissance / Risque', `${fmt(r.crois, 0)} / ${fmt(r.risq, 0)}`)}
-          ${dl('Momentum', fmt(r.mom, 0))}${dl('Données disponibles', fmt(r.couverture, 0, ' %'))}
+          ${dl('Score composite', vide(r.score) ? ND : `${r.score}/100`, '', 'score')}
+          ${dl('Signal relatif', esc(r.signal || '—'), '', 'signal')}
+          ${dl('Valorisation / Qualité', `${fmt(r.valo, 0)} / ${fmt(r.qual, 0)}`, '', 'profil')}${dl('Croissance / Risque', `${fmt(r.crois, 0)} / ${fmt(r.risq, 0)}`, '', 'profil')}
+          ${dl('Momentum', fmt(r.mom, 0), '', 'profil')}${dl('Données disponibles', fmt(r.couverture, 0, ' %'))}
           ${r.macro ? dl('Contexte macro', esc(r.macro)) : ''}
         </dl></section>
       </div>
@@ -773,8 +877,10 @@ $(function () {
     const nbRecus = Object.keys(donnees).length;
     if (nbRecus === 0) {
       $('#etat').html('<span style="color:var(--rouge);">Aucune donnée en cache pour cet indice. Lancez un chargement depuis l\'interface Admin.</span>');
+      $('#topbar-status').text('Cache vide');
     } else {
       $('#etat').text(`Données chargées depuis le cache (${nbRecus} / ${total} titres).`);
+      $('#topbar-status').text('En direct · Cache');
     }
     table.draw(false);
     majResume();
@@ -785,6 +891,7 @@ $(function () {
     if (termine) return;
     src.close();
     $('#etat').text('Connexion interrompue : rechargez la page.');
+    $('#topbar-status').text('Hors ligne');
   };
 
   // ---------- Colonne latérale droite : Contexte de marché en direct ----------
@@ -1006,5 +1113,156 @@ $(function () {
   }
   chargerContexteMacro();
 
-  Object.assign(window.Quant, { src, majResume, focaliserTicker, chargerContexteMacro });
+  // ---------- Glossaire pédagogique : cartes contextuelles & modale Guide ----------
+  function fermerGlossairePopover() {
+    $('#tq-glossaire-popover').remove();
+  }
+
+  function ouvrirGlossairePopover(btnEl, cle) {
+    const dict = window.GLOSSAIRE_FINANCIER || {};
+    const entree = dict[cle];
+    if (!entree) return;
+
+    const dejaOuvert = $('#tq-glossaire-popover');
+    if (dejaOuvert.length && dejaOuvert.data('cle') === cle) {
+      fermerGlossairePopover();
+      return;
+    }
+    fermerGlossairePopover();
+
+    const pop = $(`
+      <div id="tq-glossaire-popover" class="glossaire-popover" role="dialog" aria-label="${esc(entree.titre)}">
+        <div class="glossaire-popover-tete">
+          <div>
+            <span class="glossaire-cat">${esc(entree.categorie)}</span>
+            <strong class="glossaire-popover-titre">${esc(entree.titre)}</strong>
+          </div>
+          <button type="button" class="glossaire-popover-fermer" aria-label="Fermer">×</button>
+        </div>
+        <p class="glossaire-popover-def">${esc(entree.definition)}</p>
+        <p class="glossaire-popover-lect"><strong>Lecture :</strong> ${esc(entree.lecture)}</p>
+      </div>
+    `).data('cle', cle);
+
+    $('body').append(pop);
+    const rect = btnEl.getBoundingClientRect();
+    const popW = pop.outerWidth() || 330;
+    const popH = pop.outerHeight() || 170;
+    let left = rect.left;
+    let top = rect.bottom + 6;
+    if (left + popW > window.innerWidth - 12) left = Math.max(12, window.innerWidth - popW - 12);
+    if (top + popH > window.innerHeight - 12) top = Math.max(12, rect.top - popH - 6);
+    pop.css({ left: `${left}px`, top: `${top}px` });
+
+    pop.on('click', e => e.stopPropagation());
+    pop.find('.glossaire-popover-fermer').on('click', fermerGlossairePopover);
+  }
+
+  $(document).on('click', '.aide-terme', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    ouvrirGlossairePopover(this, this.dataset.terme);
+  });
+
+  $(document).on('click', function (e) {
+    if (!$(e.target).closest('#tq-glossaire-popover, .aide-terme').length) {
+      fermerGlossairePopover();
+    }
+    if (!$(e.target).closest('#tq-cols-popover, .btn-colonnes').length) {
+      fermerMenuColonnes();
+    }
+  });
+
+  $(document).on('keydown', function (e) {
+    if (e.key === 'Escape') {
+      fermerGlossairePopover();
+      fermerMenuColonnes();
+    }
+  });
+
+  function assurerModaleGuide() {
+    let dlg = document.getElementById('guide-dlg');
+    if (dlg) return dlg;
+
+    dlg = document.createElement('dialog');
+    dlg.id = 'guide-dlg';
+    dlg.innerHTML = `
+      <div class="guide-in">
+        <div class="guide-tete">
+          <h2>Guide des indicateurs financiers</h2>
+          <button type="button" class="guide-fermer" aria-label="Fermer">×</button>
+        </div>
+        <div class="guide-outils">
+          <input type="search" id="guide-search" placeholder="Rechercher un indicateur (ex. Altman, ROIC, Graham, RSI…)" aria-label="Rechercher dans le guide">
+          <div class="guide-cats" id="guide-cats"></div>
+        </div>
+        <div class="guide-liste" id="guide-liste"></div>
+      </div>
+    `;
+    document.body.appendChild(dlg);
+
+    const dict = window.GLOSSAIRE_FINANCIER || {};
+    const entrees = Object.entries(dict);
+    const categories = ['Toutes', ...Array.from(new Set(entrees.map(([, v]) => v.categorie)))];
+    let catActive = 'Toutes';
+
+    const catsEl = dlg.querySelector('#guide-cats');
+    const listeEl = dlg.querySelector('#guide-liste');
+    const searchEl = dlg.querySelector('#guide-search');
+
+    function rendreGuide() {
+      const terme = normaliserTexteMacro(searchEl.value.trim());
+      const filtrees = entrees.filter(([, item]) => {
+        if (catActive !== 'Toutes' && item.categorie !== catActive) return false;
+        if (!terme) return true;
+        return normaliserTexteMacro(`${item.titre} ${item.categorie} ${item.definition} ${item.lecture}`).includes(terme);
+      });
+      if (!filtrees.length) {
+        listeEl.innerHTML = '<p class="discret">Aucun indicateur ne correspond à votre recherche.</p>';
+        return;
+      }
+      listeEl.innerHTML = filtrees.map(([, item]) => `
+        <article class="guide-carte">
+          <div class="guide-carte-tete">
+            <h3>${esc(item.titre)}</h3>
+            <span class="glossaire-cat">${esc(item.categorie)}</span>
+          </div>
+          <p>${esc(item.definition)}</p>
+          <p class="guide-lect"><strong>Lecture :</strong> ${esc(item.lecture)}</p>
+        </article>
+      `).join('');
+    }
+
+    catsEl.innerHTML = categories.map(cat =>
+      `<button type="button" class="guide-cat-btn ${cat === 'Toutes' ? 'actif' : ''}" data-cat="${esc(cat)}">${esc(cat)}</button>`
+    ).join('');
+
+    catsEl.addEventListener('click', e => {
+      const btn = e.target.closest('.guide-cat-btn');
+      if (!btn) return;
+      catActive = btn.dataset.cat || 'Toutes';
+      catsEl.querySelectorAll('.guide-cat-btn').forEach(b => b.classList.toggle('actif', b === btn));
+      rendreGuide();
+    });
+    searchEl.addEventListener('input', rendreGuide);
+    dlg.querySelector('.guide-fermer').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', e => {
+      if (e.target === dlg) dlg.close();
+    });
+
+    rendreGuide();
+    return dlg;
+  }
+
+  const btnGuide = document.getElementById('btn-guide');
+  if (btnGuide) {
+    btnGuide.addEventListener('click', () => {
+      const dlg = assurerModaleGuide();
+      if (typeof dlg.showModal === 'function') dlg.showModal();
+      const inp = dlg.querySelector('#guide-search');
+      if (inp) inp.focus();
+    });
+  }
+
+  Object.assign(window.Quant, { src, majResume, focaliserTicker, chargerContexteMacro, assurerModaleGuide });
 });

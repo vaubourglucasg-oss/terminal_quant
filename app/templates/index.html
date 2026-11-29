@@ -61,20 +61,25 @@
 
     <div class="barre-lancer">
         <div class="in">
-            <button id="themeToggleBtn" class="theme-btn" type="button" aria-label="Changer de thème">
-                <i class="fa-solid fa-moon" id="themeIcon"></i> <span id="themeText">Sombre</span>
-            </button>
-            <button type="button" class="theme-btn" data-open-search title="Recherche rapide globale (Ctrl+K)">
-                <i class="fa-solid fa-magnifying-glass"></i> Rechercher <kbd class="kbd-hint">Ctrl K</kbd>
-            </button>
+            <div class="barre-actions">
+                <button type="button" class="theme-btn" data-open-search title="Recherche rapide globale (Ctrl+K)">
+                    <i class="fa-solid fa-magnifying-glass"></i><span>Rechercher</span><kbd class="kbd-hint">Ctrl K</kbd>
+                </button>
+                <a id="btn-mindmap" class="theme-btn" href="/mindmap" target="_blank" rel="noopener">
+                    <i class="fa-solid fa-diagram-project"></i><span>Carte M&amp;A</span>
+                </a>
+                <button id="themeToggleBtn" class="theme-btn" type="button" aria-label="Changer de thème">
+                    <i class="fa-solid fa-moon" id="themeIcon"></i><span id="themeText">Sombre</span>
+                </button>
+            </div>
             {% if user %}
-            <span style="font-size: 0.85rem; color: var(--muted); display: inline-flex; align-items: center; gap: 8px;">
-                <i class="fa-solid fa-user"></i> {{ user.email }}
-                {% if user.role == 'admin' %}
-                <a href="/admin" class="theme-btn" style="text-decoration:none; font-size:0.8rem; padding: 4px 8px;">Admin</a>
-                {% endif %}
+            <span class="topbar-user" title="{{ user.email }}">
+                <i class="fa-solid fa-user"></i><span class="topbar-user-email">{{ user.email }}</span>
             </span>
-            <button type="submit" form="form-logout" class="theme-btn" style="font-size:0.8rem; cursor:pointer; padding: 4px 8px;">Déconnexion</button>
+            {% if user.role == 'admin' %}
+            <a href="/admin" class="theme-btn"><span>Admin</span></a>
+            {% endif %}
+            <button type="submit" form="form-logout" class="theme-btn"><span>Déconnexion</span></button>
             {% endif %}
             <label>Secteur
                 <select name="secteur">
