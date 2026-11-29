@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Welcome — Terminal quantitatif</title>
+    <title>WELCOME — Terminal quantitatif</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="/static/theme.js"></script>
     <script src="/static/reglages.js"></script>
@@ -11,23 +11,37 @@
     <link id="prefetch-dash" rel="prefetch" href="/run?indice=Tous%20les%20march%C3%A9s">
 </head>
 <body class="welcome-body">
-    <div class="welcome-grille-bg" aria-hidden="true"></div>
+    <!-- Arrière-plan photographique finance + parallaxe + vignettage cinéma -->
+    <div id="welcome-bg-wrap" class="welcome-bg-wrap" aria-hidden="true">
+        <img
+            id="welcome-bg-img"
+            class="welcome-bg-img"
+            src="/static/welcome-finance.jpg"
+            alt=""
+            onerror="this.onerror=null; this.src='data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 1920 1080&quot;><defs><linearGradient id=&quot;sky&quot; x1=&quot;0&quot; y1=&quot;0&quot; x2=&quot;0&quot; y2=&quot;1&quot;><stop offset=&quot;0%&quot; stop-color=&quot;#090b0e&quot;/><stop offset=&quot;55%&quot; stop-color=&quot;#10161d&quot;/><stop offset=&quot;100%&quot; stop-color=&quot;#07080a&quot;/></linearGradient><linearGradient id=&quot;glow&quot; x1=&quot;0&quot; y1=&quot;0&quot; x2=&quot;1&quot; y2=&quot;0&quot;><stop offset=&quot;0%&quot; stop-color=&quot;#7fc4a2&quot; stop-opacity=&quot;0&quot;/><stop offset=&quot;50%&quot; stop-color=&quot;#7fc4a2&quot; stop-opacity=&quot;0.22&quot;/><stop offset=&quot;100%&quot; stop-color=&quot;#7fc4a2&quot; stop-opacity=&quot;0&quot;/></linearGradient></defs><rect width=&quot;1920&quot; height=&quot;1080&quot; fill=&quot;url(#sky)&quot;/><g stroke=&quot;#ffffff&quot; stroke-opacity=&quot;0.04&quot; stroke-width=&quot;1&quot;><path d=&quot;M0 220H1920M0 440H1920M0 660H1920M0 880H1920M320 0V1080M640 0V1080M960 0V1080M1280 0V1080M1600 0V1080&quot;/></g><g fill=&quot;#0d1218&quot; stroke=&quot;#22303c&quot; stroke-width=&quot;1&quot;><rect x=&quot;110&quot; y=&quot;420&quot; width=&quot;140&quot; height=&quot;660&quot;/><rect x=&quot;280&quot; y=&quot;310&quot; width=&quot;175&quot; height=&quot;770&quot;/><rect x=&quot;490&quot; y=&quot;480&quot; width=&quot;130&quot; height=&quot;600&quot;/><rect x=&quot;1260&quot; y=&quot;340&quot; width=&quot;165&quot; height=&quot;740&quot;/><rect x=&quot;1460&quot; y=&quot;250&quot; width=&quot;190&quot; height=&quot;830&quot;/><rect x=&quot;1685&quot; y=&quot;410&quot; width=&quot;145&quot; height=&quot;670&quot;/></g><path d=&quot;M0 760 L240 720 L460 745 L710 640 L940 675 L1190 530 L1430 560 L1690 410 L1920 370&quot; fill=&quot;none&quot; stroke=&quot;#7fc4a2&quot; stroke-opacity=&quot;0.35&quot; stroke-width=&quot;2.5&quot;/><rect x=&quot;0&quot; y=&quot;520&quot; width=&quot;1920&quot; height=&quot;2&quot; fill=&quot;url(#glow)&quot;/></svg>');"
+        >
+        <div class="welcome-bg-overlay"></div>
+        <div class="welcome-hud-grid"></div>
+    </div>
 
     <header class="welcome-topbar">
-        <span class="welcome-marque">Terminal quantitatif</span>
+        <div class="welcome-brand-group">
+            <span class="welcome-marque">TERMINAL QUANTITATIF</span>
+            <span class="welcome-version">SYS // V2.4</span>
+        </div>
         <div class="welcome-topbar-actions">
-            <button id="themeToggleBtn" class="theme-btn" type="button" aria-label="Changer de thème">
+            <button id="themeToggleBtn" class="theme-btn welcome-ghost-btn" type="button" aria-label="Changer de thème">
                 <i class="fa-solid fa-moon" id="themeIcon"></i><span id="themeText">Sombre</span>
             </button>
             {% if user is defined and user %}
-            <span class="topbar-user" title="{{ user.email }}">
+            <span class="topbar-user welcome-user-pill" title="{{ user.email }}">
                 <i class="fa-solid fa-user"></i><span class="topbar-user-email">{{ user.email }}</span>
             </span>
             {% if user.role == 'admin' %}
-            <a href="/admin" class="theme-btn"><span>Admin</span></a>
+            <a href="/admin" class="theme-btn welcome-ghost-btn"><span>Admin</span></a>
             {% endif %}
             <form method="POST" action="/logout" style="display:inline; margin:0;">
-                <button type="submit" class="theme-btn"><span>Déconnexion</span></button>
+                <button type="submit" class="theme-btn welcome-ghost-btn"><span>Déconnexion</span></button>
             </form>
             {% endif %}
         </div>
@@ -35,40 +49,46 @@
 
     <main id="welcome-stage" class="welcome-stage">
         <div id="welcome-camera" class="welcome-camera">
-            <div class="welcome-statut">
+            <div class="welcome-kicker welcome-annexe">
                 <span class="welcome-dot" aria-hidden="true"></span>
-                <span>MOTEUR D'ANALYSE QUANTITATIVE · 20 INDICES</span>
+                <span>MOTEUR D'ANALYSE QUANTITATIVE · 20 INDICES MONDIAUX</span>
             </div>
 
-            <h1 id="welcome-titre" class="welcome-titre" tabindex="0" role="button" title="Cliquer pour entrer dans le terminal">
-                Welcome
+            <h1 id="welcome-titre" class="welcome-titre" tabindex="0" role="button" title="Cliquer pour traverser vers le terminal">
+                WELC<span id="welcome-o" class="welcome-o">O</span>ME
             </h1>
 
-            <p class="welcome-sous-titre">
-                Valorisation intrinsèque DCF, scoring multifactoriel, calendrier des suivis et contexte macroéconomique en temps réel.
+            <p class="welcome-sous-titre welcome-annexe">
+                VALORISATION INTRINSÈQUE DCF · SCORING MULTIFACTORIEL · AGENDA &amp; MACRO EN DIRECT
             </p>
 
-            <div class="welcome-cta-wrap">
-                <button type="button" id="btn-enter-terminal" class="welcome-btn-principal">
-                    <span>Accéder au terminal</span>
+            <div class="welcome-cta-wrap welcome-annexe">
+                <button type="button" id="btn-enter-terminal" class="welcome-spacex-btn">
+                    <span class="welcome-btn-label">ACCÉDER AU TERMINAL</span>
                     <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                    <kbd class="welcome-kbd">Entrée</kbd>
+                    <kbd class="welcome-kbd">ENTRÉE</kbd>
                 </button>
-            </div>
-
-            <div class="welcome-acces-rapide" aria-label="Accès direct par marché">
-                <button type="button" class="welcome-chip" data-indice="Tous les marchés">Tous les marchés</button>
-                <button type="button" class="welcome-chip" data-indice="CAC 40">CAC 40</button>
-                <button type="button" class="welcome-chip" data-indice="SP 500">S&amp;P 500</button>
-                <button type="button" class="welcome-chip" data-indice="NASDAQ 100">NASDAQ 100</button>
             </div>
         </div>
     </main>
 
+    <footer class="welcome-footer welcome-annexe" aria-label="Accès direct par marché">
+        <span class="welcome-footer-label">ACCÈS DIRECT</span>
+        <div class="welcome-acces-rapide">
+            <button type="button" class="welcome-chip" data-indice="Tous les marchés">TOUS LES MARCHÉS</button>
+            <button type="button" class="welcome-chip" data-indice="CAC 40">CAC 40</button>
+            <button type="button" class="welcome-chip" data-indice="SP 500">S&amp;P 500</button>
+            <button type="button" class="welcome-chip" data-indice="NASDAQ 100">NASDAQ 100</button>
+        </div>
+    </footer>
+
     <script>
     (function () {
-      const camera = document.getElementById('welcome-camera');
       const stage = document.getElementById('welcome-stage');
+      const bgWrap = document.getElementById('welcome-bg-wrap');
+      const bgImg = document.getElementById('welcome-bg-img');
+      const camera = document.getElementById('welcome-camera');
+      const welcomeO = document.getElementById('welcome-o');
       const btnEnter = document.getElementById('btn-enter-terminal');
       const titre = document.getElementById('welcome-titre');
       const prefetchLink = document.getElementById('prefetch-dash');
@@ -86,59 +106,82 @@
         return 'Tous les marchés';
       }
 
-      function construireUrl(indice) {
-        return `/run?indice=${encodeURIComponent(indice)}&welcome=1`;
-      }
-
       const indiceInitial = getIndiceCible();
       if (prefetchLink) {
         prefetchLink.href = `/run?indice=${encodeURIComponent(indiceInitial)}`;
       }
 
-      function lancerZoom(indiceOptionnel) {
+      // Parallaxe subtil style SpaceX au mouvement de la souris
+      let targetX = 0, targetY = 0, curX = 0, curY = 0;
+      window.addEventListener('mousemove', function (e) {
+        if (enTransition) return;
+        const nx = (e.clientX / window.innerWidth) - 0.5;
+        const ny = (e.clientY / window.innerHeight) - 0.5;
+        targetX = nx;
+        targetY = ny;
+      }, { passive: true });
+
+      function animerParallaxe() {
+        if (!enTransition) {
+          curX += (targetX - curX) * 0.06;
+          curY += (targetY - curY) * 0.06;
+          if (bgImg) {
+            bgImg.style.transform = `scale(1.07) translate3d(${(-curX * 22).toFixed(2)}px, ${(-curY * 16).toFixed(2)}px, 0)`;
+          }
+          if (camera) {
+            camera.style.transform = `translate3d(${(curX * 10).toFixed(2)}px, ${(curY * 7).toFixed(2)}px, 0)`;
+          }
+        }
+        requestAnimationFrame(animerParallaxe);
+      }
+      requestAnimationFrame(animerParallaxe);
+
+      function lancerTraversee(indiceOptionnel) {
         if (enTransition) return;
         enTransition = true;
 
         const cible = indiceOptionnel || getIndiceCible();
-        const destination = construireUrl(cible);
+        const destination = `/run?indice=${encodeURIComponent(cible)}&welcome=1`;
 
-        document.body.classList.add('welcome-leaving');
-        stage.classList.add('zooming');
-        camera.classList.add('zooming');
+        // Verrouille le point de fuite au centre exact de la lettre "O"
+        if (welcomeO && stage) {
+          const rect = welcomeO.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height * 0.52;
+          const origine = `${cx.toFixed(1)}px ${cy.toFixed(1)}px`;
+          stage.style.transformOrigin = origine;
+          if (bgWrap) bgWrap.style.transformOrigin = origine;
+        }
+
+        if (camera) camera.style.transform = 'none';
+        document.body.classList.add('welcome-passthru');
 
         setTimeout(function () {
           window.location.href = destination;
-        }, 560);
+        }, 700);
       }
 
-      if (btnEnter) {
-        btnEnter.addEventListener('click', function () {
-          lancerZoom();
-        });
-      }
-
+      if (btnEnter) btnEnter.addEventListener('click', () => lancerTraversee());
       if (titre) {
-        titre.addEventListener('click', function () {
-          lancerZoom();
-        });
+        titre.addEventListener('click', () => lancerTraversee());
         titre.addEventListener('keydown', function (e) {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            lancerZoom();
+            lancerTraversee();
           }
         });
       }
 
       document.querySelectorAll('.welcome-chip').forEach(function (chip) {
         chip.addEventListener('click', function () {
-          lancerZoom(this.dataset.indice);
+          lancerTraversee(this.dataset.indice);
         });
       });
 
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' && document.activeElement !== titre) {
           e.preventDefault();
-          lancerZoom();
+          lancerTraversee();
         }
       });
     })();
