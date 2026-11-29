@@ -758,8 +758,8 @@ $(function () {
           ${dl('P/B vs médiane 5 ans', fmtHistMult(r.pb_actuel, r.pb_med_5a, r.pb_min_5a, r.pb_max_5a, r.pb_ecart_5a, 2, 'x'), 'Price-to-Book comparé à sa médiane 5 ans', 'hist_pb_5a')}
           ${dl('P/S vs médiane 5 ans', fmtHistMult(r.ps_actuel, r.ps_med_5a, r.ps_min_5a, r.ps_max_5a, r.ps_ecart_5a, 2, 'x'), 'Price-to-Sales comparé à sa médiane 5 ans', 'hist_ps_5a')}
           ${dl('Dividende vs médiane 5 ans', divHist5a, 'Rendement actuel comparé à sa médiane 5 ans', 'hist_div_5a')}
-          ${dl('Prochains résultats', resDateTxt)}
-          ${dl('Prochain dividende', divDateTxt)}
+          ${dl('Prochains résultats', resDateTxt, 'Date confirmée ou estimée de publication des comptes', 'prochains_resultats')}
+          ${dl('Prochain dividende', divDateTxt, 'Date de détachement du prochain dividende', 'prochain_dividende')}
         </dl></section>
       </div>
       ${alertes.length ? '<ul class="alertes">' + alertes.map(a => `<li>${esc(a)}</li>`).join('') + '</ul>' : ''}

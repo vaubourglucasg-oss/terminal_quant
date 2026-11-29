@@ -280,4 +280,25 @@ window.GLOSSAIRE_FINANCIER = {
     lecture: 'Un rendement supérieur à sa médiane quinquennale (+0,5 pt ou plus) indique souvent un point d\'entrée attractif si le taux de distribution reste sain.',
     wiki: 'https://fr.wikipedia.org/wiki/Rendement_d%27une_action'
   }
+  calendrier_suivis: {
+    titre: 'Calendrier des suivis',
+    categorie: 'Agenda',
+    definition: 'Agrège automatiquement les prochaines publications de résultats et dates de détachement de dividende des actions enregistrées dans vos listes de suivi (★).',
+    lecture: 'Le badge J-x indique le nombre de jours restants. La mention (est.) signale une date projetée à partir de la fréquence historique des versements lorsque la date officielle n\'est pas encore publiée.',
+    wiki: null
+  },
+  prochains_resultats: {
+    titre: 'Publication des résultats',
+    categorie: 'Agenda',
+    definition: 'Date prévue de publication des comptes trimestriels, semestriels ou annuels et des perspectives de la direction.',
+    lecture: 'Échéance clé génératrice de volatilité : le cours réagit surtout aux révisions d\'objectifs annuels et à l\'écart par rapport aux attentes du marché.',
+    wiki: 'https://fr.wikipedia.org/wiki/Communication_financi%C3%A8re'
+  },
+  prochain_dividende: {
+    titre: 'Date de détachement (Ex-dividende)',
+    categorie: 'Agenda',
+    definition: 'Premier jour de cotation où l\'achat de l\'action ne donne plus droit au prochain dividende.',
+    lecture: 'Il faut détenir le titre à la clôture de la veille du détachement pour toucher le dividende. À l\'ouverture le jour J, le cours s\'ajuste mécaniquement à la baisse d\'un montant proche du dividende.',
+    wiki: 'https://fr.wikipedia.org/wiki/Date_de_d%C3%A9tachement'
+  }
 };
