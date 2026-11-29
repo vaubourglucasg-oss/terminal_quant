@@ -1240,3 +1240,241 @@ html.light-mode .glossaire-popover[data-cat="Risque & Tendance"] {
   background: var(--vert-pale);
   color: var(--vert);
 }
+
+/* ---------- Écran d'accueil Welcome & transition zoom ---------- */
+body.welcome-body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  background: var(--papier);
+  color: var(--encre);
+}
+body.welcome-leaving {
+  pointer-events: none;
+}
+.welcome-grille-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--trait) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--trait) 1px, transparent 1px);
+  background-size: 48px 48px;
+  opacity: 0.38;
+  transition: opacity 0.45s ease, transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html.light-mode .welcome-grille-bg {
+  opacity: 0.52;
+}
+body.welcome-leaving .welcome-grille-bg {
+  opacity: 0;
+  transform: scale(1.18);
+}
+
+.welcome-topbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--trait);
+  background: var(--surface);
+  transition: opacity 0.28s ease, transform 0.32s ease;
+}
+body.welcome-leaving .welcome-topbar {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+.welcome-marque {
+  font-size: 0.96rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--encre);
+}
+.welcome-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.welcome-stage {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px 48px;
+  perspective: 1200px;
+}
+.welcome-camera {
+  width: 100%;
+  max-width: 680px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  transform-origin: center center;
+  animation: tq-welcome-in 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition:
+    transform 0.56s cubic-bezier(0.32, 0, 0.15, 1),
+    opacity 0.46s ease,
+    filter 0.46s ease;
+  will-change: transform, opacity, filter;
+}
+.welcome-camera.zooming {
+  transform: scale(5.2);
+  opacity: 0;
+  filter: blur(5px);
+}
+@keyframes tq-welcome-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.welcome-statut {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--trait);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.welcome-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--vert);
+  flex-shrink: 0;
+}
+
+.welcome-titre {
+  font-size: clamp(3rem, 7vw, 4.75rem);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  color: var(--encre);
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.18s ease, transform 0.18s ease;
+}
+.welcome-titre:hover {
+  color: var(--marine);
+  transform: translateY(-1px);
+}
+.welcome-sous-titre {
+  margin: 0;
+  max-width: 52ch;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.welcome-cta-wrap {
+  margin-top: 8px;
+}
+.welcome-btn-principal {
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 22px;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--papier);
+  background: var(--marine);
+  border: 1px solid var(--marine);
+  border-radius: 6px;
+  cursor: pointer;
+  box-shadow: var(--ombre-carte);
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.welcome-btn-principal:hover {
+  background: var(--marine-fonce);
+  border-color: var(--marine-fonce);
+  transform: translateY(-1px);
+}
+.welcome-kbd {
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--surface-alt);
+  color: var(--papier);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+html.light-mode .welcome-kbd {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--papier);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.welcome-acces-rapide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.welcome-chip {
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--encre);
+  border: 1px solid var(--trait);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.welcome-chip:hover {
+  background: var(--hover-bg);
+  border-color: var(--marine);
+  color: var(--marine);
+}
+
+@media (max-width: 640px) {
+  .welcome-topbar {
+    padding: 12px 16px;
+  }
+  .welcome-camera {
+    gap: 14px;
+  }
+}
+
+html.welcome-arrive body {
+  animation: tq-dash-arrive 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes tq-dash-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
