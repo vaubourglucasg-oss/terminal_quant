@@ -10,6 +10,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.api.screener import router as api_router
 from app.api.mindmap_routes import router as mindmap_router
 from app.api.journal_routes import router as journal_router
+from app.api.calendrier_routes import router as calendrier_router
 from app.api.auth_routes import router as auth_router
 from app.api.user_routes import router as user_router
 from app.api.admin_routes import router as admin_router
@@ -91,6 +92,7 @@ app.include_router(admin_router)
 app.include_router(api_router)
 app.include_router(mindmap_router)
 app.include_router(journal_router)
+app.include_router(calendrier_router)
 
 @app.middleware("http")
 async def desactiver_cache_navigateur(request: Request, call_next):

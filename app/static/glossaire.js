@@ -244,5 +244,40 @@ window.GLOSSAIRE_FINANCIER = {
     definition: 'Oscillateur technique (0 à 100) comparant l\'ampleur des séances haussières et baissières sur les 14 derniers jours.',
     lecture: '> 70 = zone de surachat à court terme ; 30 à 70 = zone neutre ; < 30 = zone de survente potentielle.',
     wiki: 'https://fr.wikipedia.org/wiki/Relative_Strength_Index'
+  },
+  pos_cours_5a: {
+    titre: 'Canal de cours (5 ans)',
+    categorie: 'Historique 5 ans',
+    definition: 'Position relative du cours actuel entre le plus bas (0 %) et le plus haut (100 %) enregistrés sur les 5 dernières années.',
+    lecture: 'Proche de 0 % = titre au plancher quinquennal ; proche de 100 % = titre sur ses sommets de 5 ans.',
+    wiki: 'https://fr.wikipedia.org/wiki/Analyse_technique'
+  },
+  hist_per_5a: {
+    titre: 'PER vs médiane 5 ans',
+    categorie: 'Historique 5 ans',
+    definition: 'Compare le PER actuel à la valeur médiane du PER de la même entreprise sur les 5 dernières années.',
+    lecture: 'Un écart négatif (ex. −25 %) signifie que le marché paie les bénéfices moins cher que la norme historique de cette société.',
+    wiki: 'https://fr.wikipedia.org/wiki/Ratio_cours/b%C3%A9n%C3%A9fice'
+  },
+  hist_pb_5a: {
+    titre: 'P/B (Cours / Actif net) vs médiane 5 ans',
+    categorie: 'Historique 5 ans',
+    definition: 'Rapport entre la capitalisation boursière et les fonds propres comptables (Price-to-Book), comparé à sa propre médiane sur 5 ans.',
+    lecture: 'Particulièrement pertinent pour les banques, assurances et valeurs patrimoniales : un P/B inférieur à sa médiane historique signale une décote relative.',
+    wiki: 'https://fr.wikipedia.org/wiki/Price_to_book_ratio'
+  },
+  hist_ps_5a: {
+    titre: 'P/S (Cours / Chiffre d\'affaires) vs médiane 5 ans',
+    categorie: 'Historique 5 ans',
+    definition: 'Rapport entre la capitalisation boursière et le chiffre d\'affaires annuel (Price-to-Sales), comparé à sa médiane sur 5 ans.',
+    lecture: 'Utile pour évaluer les sociétés cycliques ou en croissance dont les bénéfices nets sont temporairement volatils.',
+    wiki: 'https://en.wikipedia.org/wiki/Price%E2%80%93sales_ratio'
+  },
+  hist_div_5a: {
+    titre: 'Dividende vs médiane 5 ans',
+    categorie: 'Historique 5 ans',
+    definition: 'Compare le rendement du dividende actuel au rendement médian offert par l\'action au cours des 5 dernières années.',
+    lecture: 'Un rendement supérieur à sa médiane quinquennale (+0,5 pt ou plus) indique souvent un point d\'entrée attractif si le taux de distribution reste sain.',
+    wiki: 'https://fr.wikipedia.org/wiki/Rendement_d%27une_action'
   }
 };

@@ -365,3 +365,187 @@ def metriques_marche(close, rf=0.0, bench=None):
         out["mom_12_1"] = float((c.iloc[-22] / c.iloc[-253] - 1) * 100)   # 12 mois hors dernier mois
     out["beta"] = calculer_beta(c, bench)
     return out
+
+# --------------------------------------------------------------------------- #
+# Historique relatif sur 5 ans (multiples, dividende, canal de cours)
+# --------------------------------------------------------------------------- #
+def _serie_annuelle_par_date(df, *noms, facteur=1.0):
+    """Extrait une liste triée chronologiquement de tuples (Timestamp_naive, valeur_float)
+    à partir d'un état financier yfinance (colonnes = dates de clôture d'exercice)."""
+    if df is None or getattr(df, "empty", True):
+        return []
+    for nom in noms:
+        if nom in df.index:
+            serie = pd.to_numeric(df.loc[nom], errors="coerce")
+            pts = []
+            for col_dt, v in serie.items():
+                if pd.isna(v):
+                    continue
+                try:
+                    ts = pd.Timestamp(col_dt)
+                    if ts.tz is not None:
+                        ts = ts.tz_localize(None)
+                    ts = ts.normalize()
+                    pts.append((ts, float(v) * facteur))
+                except Exception:
+                    continue
+            if pts:
+                pts.sort(key=lambda x: x[0])
+                return pts
+    return []
+
+
+def _valeur_applicable(pts, dt):
+    """Retourne la dernière donnée fondamentale connue à la date `dt` (avec repli sur le premier
+    exercice disponible si `dt` se situe dans l'année précédant le plus ancien bilan Yahoo)."""
+    if not pts:
+        return None
+    choisi_dt, choisi_val = None, None
+    for fy_dt, val_fy in pts:
+        if fy_dt <= dt:
+            choisi_dt, choisi_val = fy_dt, val_fy
+        else:
+            break
+    if choisi_dt is not None:
+        return choisi_val if (dt - choisi_dt).days <= 550 else None
+    premier_dt, premier_val = pts[0]
+    if (premier_dt - dt).days <= 420:
+        return premier_val
+    return None
+
+
+def _stats_multiple_5a(c_hebdo, pts_par_action, actuel, lo, hi, min_obs=20):
+    """Calcule médiane, min, max sur 5 ans et écart (%) entre le multiple actuel et sa médiane."""
+    if c_hebdo is None or c_hebdo.empty or not pts_par_action:
+        return None
+    ratios = []
+    for dt, px in c_hebdo.items():
+        if px is None or px <= 0:
+            continue
+        denom = _valeur_applicable(pts_par_action, dt)
+        if denom is None or denom <= 0:
+            continue
+        r = float(px) / float(denom)
+        if lo <= r <= hi:
+            ratios.append(r)
+    if len(ratios) < min_obs:
+        return None
+    med = float(np.median(ratios))
+    vmin = float(np.min(ratios))
+    vmax = float(np.max(ratios))
+    ecart = ((float(actuel) - med) / med * 100.0) if (actuel is not None and med > 0) else None
+    return {"med": med, "min": vmin, "max": vmax, "ecart": ecart}
+
+
+def calculer_historique_5ans(close, hist_dividends, fin, bs, actions_actuelles, prix,
+                             per_actuel, cap_actuelle, ca_actuel, bvps_actuel, div_yield_actuel,
+                             k_fx=1.0, f_prix=1.0):
+    """Compare les multiples actuels (PER, P/B, P/S, rendement dividende) et le cours
+    à leur propre distribution historique sur jusqu'à 5 ans."""
+    cles = (
+        "hist_annees", "min_cours_5a", "max_cours_5a", "med_cours_5a",
+        "pos_cours_5a", "ecart_med_cours_5a",
+        "per_med_5a", "per_min_5a", "per_max_5a", "per_ecart_5a",
+        "pb_actuel", "pb_med_5a", "pb_min_5a", "pb_max_5a", "pb_ecart_5a",
+        "ps_actuel", "ps_med_5a", "ps_min_5a", "ps_max_5a", "ps_ecart_5a",
+        "div_med_5a", "div_max_5a", "div_ecart_5a",
+    )
+    out = {k: None for k in cles}
+    if close is None or len(close) < 60 or not prix or prix <= 0:
+        return out
+
+    c = close.dropna().copy()
+    idx = pd.DatetimeIndex(c.index)
+    if idx.tz is not None:
+        idx = idx.tz_localize(None)
+    c.index = idx.normalize()
+    c = c[c > 0]
+    if len(c) < 60:
+        return out
+
+    out["hist_annees"] = round(len(c) / JOURS_AN, 1)
+    min_5a, max_5a, med_5a = float(c.min()), float(c.max()), float(c.median())
+    out["min_cours_5a"] = min_5a
+    out["max_cours_5a"] = max_5a
+    out["med_cours_5a"] = med_5a
+    if max_5a > min_5a:
+        out["pos_cours_5a"] = max(0.0, min(100.0, (float(prix) - min_5a) / (max_5a - min_5a) * 100.0))
+    if med_5a > 0:
+        out["ecart_med_cours_5a"] = (float(prix) / med_5a - 1.0) * 100.0
+
+    c_hebdo = c.resample("W-FRI").last().dropna()
+
+    # Nombre d'actions par exercice (repli sur actions actuelles si absent)
+    pts_sh = dict(_serie_annuelle_par_date(bs, "Ordinary Shares Number", "Share Issued", facteur=1.0))
+    if not pts_sh:
+        pts_sh = dict(_serie_annuelle_par_date(fin, "Diluted Average Shares", "Basic Average Shares", facteur=1.0))
+
+    def _par_action(pts_totaux):
+        res = []
+        for dt_fy, val_tot in pts_totaux:
+            sh = pts_sh.get(dt_fy) or actions_actuelles
+            if sh and sh > 0:
+                res.append((dt_fy, val_tot / float(sh)))
+        return res
+
+    # 1. PER historique 5 ans
+    pts_eps = _serie_annuelle_par_date(fin, "Diluted EPS", "Basic EPS", facteur=k_fx)
+    if not pts_eps:
+        pts_ni = _serie_annuelle_par_date(fin, "Net Income", "Net Income Common Stockholders", facteur=k_fx)
+        pts_eps = _par_action(pts_ni)
+    st_per = _stats_multiple_5a(c_hebdo, pts_eps, per_actuel, lo=0.5, hi=250.0)
+    if st_per:
+        out["per_med_5a"], out["per_min_5a"], out["per_max_5a"], out["per_ecart_5a"] = (
+            st_per["med"], st_per["min"], st_per["max"], st_per["ecart"]
+        )
+
+    # 2. Price / Book (P/B) historique 5 ans
+    pb_actuel = (float(prix) / float(bvps_actuel)) if (bvps_actuel and bvps_actuel > 0) else None
+    out["pb_actuel"] = pb_actuel
+    pts_fp = _serie_annuelle_par_date(bs, "Common Stock Equity", "Stockholders Equity", facteur=k_fx)
+    pts_bvps = _par_action(pts_fp)
+    st_pb = _stats_multiple_5a(c_hebdo, pts_bvps, pb_actuel, lo=0.05, hi=100.0)
+    if st_pb:
+        out["pb_med_5a"], out["pb_min_5a"], out["pb_max_5a"], out["pb_ecart_5a"] = (
+            st_pb["med"], st_pb["min"], st_pb["max"], st_pb["ecart"]
+        )
+
+    # 3. Price / Sales (P/S) historique 5 ans
+    ps_actuel = (float(cap_actuelle) / float(ca_actuel)) if (cap_actuelle and ca_actuel and ca_actuel > 0) else None
+    out["ps_actuel"] = ps_actuel
+    pts_ca = _serie_annuelle_par_date(fin, "Total Revenue", facteur=k_fx)
+    pts_sps = _par_action(pts_ca)
+    st_ps = _stats_multiple_5a(c_hebdo, pts_sps, ps_actuel, lo=0.02, hi=100.0)
+    if st_ps:
+        out["ps_med_5a"], out["ps_min_5a"], out["ps_max_5a"], out["ps_ecart_5a"] = (
+            st_ps["med"], st_ps["min"], st_ps["max"], st_ps["ecart"]
+        )
+
+    # 4. Rendement du dividende historique 5 ans
+    if hist_dividends is not None and len(hist_dividends) > 0:
+        divs = (pd.to_numeric(hist_dividends, errors="coerce") * f_prix).dropna()
+        divs = divs[divs > 0]
+        if len(divs) >= 2:
+            d_idx = pd.DatetimeIndex(divs.index)
+            if d_idx.tz is not None:
+                d_idx = d_idx.tz_localize(None)
+            divs.index = d_idx.normalize()
+            debut_c = c_hebdo.index[0]
+            dys = []
+            for dt, px in c_hebdo.items():
+                if (dt - debut_c).days < 360 or px is None or px <= 0:
+                    continue
+                fenetre = divs[(divs.index > dt - pd.Timedelta(days=365)) & (divs.index <= dt)]
+                ttm = float(fenetre.sum()) if len(fenetre) else 0.0
+                if ttm > 0:
+                    dy = ttm / float(px) * 100.0
+                    if 0.05 <= dy <= 30.0:
+                        dys.append(dy)
+            if len(dys) >= 20:
+                med_div = float(np.median(dys))
+                out["div_med_5a"] = med_div
+                out["div_max_5a"] = float(np.max(dys))
+                if div_yield_actuel is not None:
+                    out["div_ecart_5a"] = float(div_yield_actuel) - med_div
+
+    return out

@@ -163,8 +163,32 @@ $(function () {
           + `<button type="button" class="cmp ${(window.Quant && window.Quant.cmpSel || []).includes(r.ticker) ? 'actif' : ''}" data-ticker="${esc(r.ticker)}" title="Ajouter au comparateur" aria-label="Comparer ${esc(r.ticker)}">⇄</button>`;
       } },
     { data: 'ticker', className: 't-g col-titre', title: 'Titre',
-      render: (v, type, r) => type === 'display' ? `<div class="titre"><strong>${esc(v)}</strong><span title="${esc(r.nom)}">${esc(r.nom)}</span></div>`
-        : (type === 'filter' ? `${v} ${r.nom}` : v) },
+      render: (v, type, r) => {
+        if (type === 'filter') return `${v} ${r.nom}`;
+        if (type !== 'display') return v;
+        let badgeCal = '';
+        const cal = r && r.calendrier;
+        if (cal) {
+          const auj = new Date();
+          auj.setHours(0, 0, 0, 0);
+          const diffJ = iso => {
+            if (!iso) return null;
+            const d = new Date(`${iso.slice(0, 10)}T00:00:00`);
+            if (Number.isNaN(d.getTime())) return null;
+            return Math.round((d - auj) / 86400000);
+          };
+          const jRes = diffJ(cal.resultat_date);
+          const jDiv = diffJ(cal.div_date);
+          if (jRes !== null && jRes >= 0 && jRes <= 14) {
+            const lbl = jRes === 0 ? 'Res. auj.' : `Res. J-${jRes}`;
+            badgeCal = `<span class="badge-cal badge-cal-res" title="Publication des résultats prévue le ${esc(cal.resultat_date)}">${lbl}</span>`;
+          } else if (jDiv !== null && jDiv >= 0 && jDiv <= 14) {
+            const lbl = jDiv === 0 ? 'Div. auj.' : `Div. J-${jDiv}`;
+            badgeCal = `<span class="badge-cal badge-cal-div" title="Détachement du dividende le ${esc(cal.div_date)}${cal.div_estime ? ' (estimé)' : ''}">${lbl}</span>`;
+          }
+        }
+        return `<div class="titre"><strong>${esc(v)}${badgeCal}</strong><span title="${esc(r.nom)}">${esc(r.nom)}</span></div>`;
+      } },
     { data: 'secteur', className: 't-g', title: 'Secteur',
       render: (v, type) => {
         const nomFr = SECTEURS_FR[v] || v || '–';
@@ -211,12 +235,12 @@ $(function () {
         const fourchette = (!vide(r.valo_bear) && !vide(r.valo_bull)) ? `<br><small>${fmt(r.valo_bear, 0)} – ${fmt(r.valo_bull, 0)}</small>` : '';
         return `${fmt(v, 2)}${fourchette}`;
       } },
-    colNum('spread', 'ROIC − WACC', 'Création de valeur : rentabilité du capital investi moins coût du capital.', 1, ' pts', classeSigne, 'spread'),
-    colNum('fcf_yield', 'FCF yield', 'Free cash-flow / capitalisation boursière.', 1, ' %', classeSigne, 'fcf_yield'),
-    colNum('per', 'PER', 'Cours / bénéfice par action (12 derniers mois).', 1, '', null, 'per'),
-    colNum('cagr_ca', 'Croiss. CA 3 ans', 'Croissance annuelle moyenne du chiffre d\'affaires sur 3 ans.', 1, ' %', classeSigne, 'cagr_ca'),
-    colNum('vol', 'Volatilité', 'Volatilité annualisée sur 1 an.', 0, ' %', null, 'vol'),
-    colNum('mom_12_1', 'Momentum 12-1', 'Performance sur 12 mois en excluant le dernier mois.', 0, ' %', classeSigne, 'mom_12_1'),
+    colNum('spread', 'ROIC − WACC', 'Création de valeur : rentabilité du capital investi moins coût du capital.', 1, ' pts', classeSigne),
+    colNum('fcf_yield', 'FCF yield', 'Free cash-flow / capitalisation boursière.', 1, ' %', classeSigne),
+    colNum('per', 'PER', 'Cours / bénéfice par action (12 derniers mois).', 1, '', null),
+    colNum('cagr_ca', 'Croiss. CA 3 ans', 'Croissance annuelle moyenne du chiffre d\'affaires sur 3 ans.', 1, ' %', classeSigne),
+    colNum('vol', 'Volatilité', 'Volatilité annualisée sur 1 an.', 0, ' %', null),
+    colNum('mom_12_1', 'Momentum 12-1', 'Performance sur 12 mois en excluant le dernier mois.', 0, ' %', classeSigne),
     {
       data: null,
       defaultContent: '',
@@ -535,6 +559,7 @@ $(function () {
           synchroniserSelectWatchlists();
           rafraichirEtoiles();
           if ($('#f-fav').val()) table.draw(false);
+          if (typeof chargerCalendrierSuivis === 'function') chargerCalendrierSuivis();
         }
       })
       .catch(err => console.error('Erreur sauvegarde watchlist:', err));
@@ -657,6 +682,36 @@ $(function () {
     const beta = vide(r.beta) ? ND : `${fmt(r.beta, 2)} <small>${r.beta_local ? 'indice local' : 'Yahoo'}</small>`;
     const gImp = (!vide(r.g_implicite) && !vide(r.g_retenue))
       ? `<span class="${r.g_implicite > r.g_retenue + 5 ? 'neg' : ''}">${fmt(r.g_implicite, 1, ' %')}</span> <small>vs ${fmt(r.g_retenue, 1, ' %')} retenue</small>` : ND;
+
+    const fmtHistMult = (actuel, med, minV, maxV, ecart, d = 1, suf = '') => {
+      if (vide(med)) return ND;
+      const actTxt = vide(actuel) ? '–' : fmt(actuel, d, suf);
+      const medTxt = fmt(med, d, suf);
+      const ecartTxt = vide(ecart)
+        ? ''
+        : ` <span class="${ecart < -5 ? 'pos' : (ecart > 5 ? 'neg' : '')}">(${ecart > 0 ? '+' : ''}${fmt(ecart, 0, ' %')})</span>`;
+      const bornesTxt = (!vide(minV) && !vide(maxV)) ? `<br><small>min ${fmt(minV, d)} – max ${fmt(maxV, d)}</small>` : '';
+      return `${actTxt} <small>vs ${medTxt}</small>${ecartTxt}${bornesTxt}`;
+    };
+
+    const canal5a = (!vide(r.pos_cours_5a) && !vide(r.min_cours_5a) && !vide(r.max_cours_5a))
+      ? `${fmt(r.pos_cours_5a, 0, ' %')} <small>(${fmt(r.min_cours_5a, 2)} – ${fmt(r.max_cours_5a, 2)})</small>`
+      : ND;
+
+    const divHist5a = !vide(r.div_med_5a)
+      ? `${fmt(r.div_yield, 2, ' %')} <small>vs ${fmt(r.div_med_5a, 2, ' %')}</small>`
+        + (!vide(r.div_ecart_5a) ? ` <span class="${r.div_ecart_5a > 0.2 ? 'pos' : (r.div_ecart_5a < -0.2 ? 'neg' : '')}">(${r.div_ecart_5a > 0 ? '+' : ''}${fmt(r.div_ecart_5a, 1, ' pt')})</span>` : '')
+      : ND;
+
+    const cal = r.calendrier || {};
+    const resDateTxt = cal.resultat_date
+      ? `${esc(cal.resultat_date)}${cal.resultat_estime ? ' <small>(estimé)</small>' : ''}`
+      : ND;
+    const divDateTxt = cal.div_date
+      ? `${esc(cal.div_date)}${cal.div_estime ? ' <small>(estimé)</small>' : ''}`
+      : ND;
+    const titreHist = r.hist_annees ? `Historique (${fmt(r.hist_annees, 1)} ans) &amp; Agenda` : 'Historique 5 ans &amp; Agenda';
+
     return `<div class="detail">
       <div class="detail-grille">
         <section><h4>Valorisation</h4><dl>
@@ -696,6 +751,15 @@ $(function () {
           ${dl('Valorisation / Qualité', `${fmt(r.valo, 0)} / ${fmt(r.qual, 0)}`, '', 'profil')}${dl('Croissance / Risque', `${fmt(r.crois, 0)} / ${fmt(r.risq, 0)}`, '', 'profil')}
           ${dl('Momentum', fmt(r.mom, 0), '', 'profil')}${dl('Données disponibles', fmt(r.couverture, 0, ' %'))}
           ${r.macro ? dl('Contexte macro', esc(r.macro)) : ''}
+        </dl></section>
+        <section><h4>${titreHist}</h4><dl>
+          ${dl('Canal de cours (5 ans)', canal5a, 'Position entre plus bas et plus haut 5 ans', 'pos_cours_5a')}
+          ${dl('PER vs médiane 5 ans', fmtHistMult(r.per, r.per_med_5a, r.per_min_5a, r.per_max_5a, r.per_ecart_5a, 1), 'PER actuel comparé à sa médiane 5 ans', 'hist_per_5a')}
+          ${dl('P/B vs médiane 5 ans', fmtHistMult(r.pb_actuel, r.pb_med_5a, r.pb_min_5a, r.pb_max_5a, r.pb_ecart_5a, 2, 'x'), 'Price-to-Book comparé à sa médiane 5 ans', 'hist_pb_5a')}
+          ${dl('P/S vs médiane 5 ans', fmtHistMult(r.ps_actuel, r.ps_med_5a, r.ps_min_5a, r.ps_max_5a, r.ps_ecart_5a, 2, 'x'), 'Price-to-Sales comparé à sa médiane 5 ans', 'hist_ps_5a')}
+          ${dl('Dividende vs médiane 5 ans', divHist5a, 'Rendement actuel comparé à sa médiane 5 ans', 'hist_div_5a')}
+          ${dl('Prochains résultats', resDateTxt)}
+          ${dl('Prochain dividende', divDateTxt)}
         </dl></section>
       </div>
       ${alertes.length ? '<ul class="alertes">' + alertes.map(a => `<li>${esc(a)}</li>`).join('') + '</ul>' : ''}
@@ -958,6 +1022,7 @@ $(function () {
     if (!inputFiltreMacro) return;
     const terme = normaliserTexteMacro(inputFiltreMacro.value.trim());
     document.querySelectorAll('.macro-groupe').forEach(section => {
+      if (section.classList.contains('cal-suivis-bloc')) return;
       let visibles = 0;
       section.querySelectorAll('.macro-row').forEach(li => {
         const cible = li.dataset.recherche || '';
@@ -1026,7 +1091,7 @@ $(function () {
         const minOk = item.min_52s !== null && item.min_52s !== undefined && Number.isFinite(Number(item.min_52s));
         const maxOk = item.max_52s !== null && item.max_52s !== undefined && Number.isFinite(Number(item.max_52s));
         let posPct = 50;
-        if (prixValide && minOk && maxOk && Number(max_52s = item.max_52s) > Number(item.min_52s)) {
+        if (prixValide && minOk && maxOk && Number(item.max_52s) > Number(item.min_52s)) {
           posPct = ((Number(item.prix) - Number(item.min_52s)) / (Number(item.max_52s) - Number(item.min_52s))) * 100;
           posPct = Math.max(0, Math.min(100, posPct));
         }
@@ -1112,6 +1177,91 @@ $(function () {
     inputFiltreMacro.addEventListener('input', appliquerFiltreMacro);
   }
   chargerContexteMacro();
+
+  // ---------- Calendrier des publications & dividendes sur les titres suivis ----------
+  const calListeEl = document.getElementById('cal-suivis-list');
+  const calFiltreSelect = document.getElementById('cal-liste-filtre');
+  let evenementsCalendrier = [];
+
+  function rendreCalendrierSuivis() {
+    if (!calListeEl) return;
+    const listeChoisie = calFiltreSelect ? calFiltreSelect.value : '';
+    const filtres = evenementsCalendrier.filter(ev => {
+      if (!listeChoisie) return true;
+      return Array.isArray(ev.listes) && ev.listes.includes(listeChoisie);
+    });
+
+    if (!filtres.length) {
+      calListeEl.innerHTML = '<li class="macro-vide">Aucune échéance à venir sur vos titres suivis.</li>';
+      return;
+    }
+
+    calListeEl.innerHTML = filtres.slice(0, 14).map(ev => {
+      const badgeTxt = ev.jours <= 0 ? (ev.jours === 0 ? "Auj." : "Hier") : `J-${ev.jours}`;
+      const urgentCls = ev.jours >= 0 && ev.jours <= 7 ? 'urgent' : '';
+      const estTag = ev.estime ? ' <span class="cal-estime">(est.)</span>' : '';
+      const listesTxt = (ev.listes || []).join(', ');
+      return `<li class="cal-item" role="button" tabindex="0" data-ticker="${esc(ev.ticker)}" data-indice="${esc(ev.indice || '')}" title="${esc(ev.nom)} · ${esc(ev.detail)} (${esc(listesTxt)})">`
+        + `<span class="cal-j ${urgentCls}">${esc(badgeTxt)}</span>`
+        + `<span class="cal-info">`
+        + `<strong>${esc(ev.ticker)} · ${esc(ev.libelle)}${estTag}</strong>`
+        + `<small>${esc(ev.detail)}</small>`
+        + `</span>`
+        + `<span class="cal-date">${esc(ev.date_fr)}</span>`
+        + `</li>`;
+    }).join('');
+  }
+
+  async function chargerCalendrierSuivis() {
+    if (!calListeEl) return;
+    try {
+      const resp = await fetch('/api/watchlists/calendrier', { cache: 'no-store' });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      evenementsCalendrier = Array.isArray(data && data.evenements) ? data.evenements : [];
+
+      if (calFiltreSelect && Array.isArray(data.lists)) {
+        const valPrec = calFiltreSelect.value;
+        calFiltreSelect.innerHTML = '<option value="">Toutes listes</option>'
+          + data.lists.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+        if (valPrec) calFiltreSelect.value = valPrec;
+      }
+      rendreCalendrierSuivis();
+    } catch (e) {
+      calListeEl.innerHTML = '<li class="macro-vide">Calendrier indisponible</li>';
+    }
+  }
+
+  function ouvrirDepuisCalendrier(item) {
+    if (!item) return;
+    const tk = (item.dataset.ticker || '').toUpperCase();
+    const idx = item.dataset.indice || '';
+    if (donnees[tk]) {
+      focaliserTicker(tk);
+      document.querySelector('.tableau')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (idx) {
+      window.location.href = `/run?indice=${encodeURIComponent(idx)}&focus=${encodeURIComponent(tk)}`;
+    }
+  }
+
+  if (calFiltreSelect) {
+    calFiltreSelect.addEventListener('change', rendreCalendrierSuivis);
+  }
+  if (calListeEl) {
+    calListeEl.addEventListener('click', e => {
+      ouvrirDepuisCalendrier(e.target.closest('.cal-item'));
+    });
+    calListeEl.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        const item = e.target.closest('.cal-item');
+        if (item) {
+          e.preventDefault();
+          ouvrirDepuisCalendrier(item);
+        }
+      }
+    });
+  }
+  chargerCalendrierSuivis();
 
   // ---------- Glossaire pédagogique : cartes contextuelles & modale Guide ----------
   function fermerGlossairePopover() {
@@ -1270,5 +1420,5 @@ $(function () {
     });
   }
 
-  Object.assign(window.Quant, { src, majResume, focaliserTicker, chargerContexteMacro, assurerModaleGuide });
+  Object.assign(window.Quant, { src, majResume, focaliserTicker, chargerContexteMacro, chargerCalendrierSuivis, assurerModaleGuide });
 });

@@ -160,6 +160,17 @@
             <input type="search" id="macro-filter" placeholder="Filtrer (ex. acier, pétrole…)" aria-label="Filtrer les indicateurs de marché">
         </div>
         <div class="macro-corps">
+            <section class="macro-groupe cal-suivis-bloc" id="cal-suivis-bloc" aria-label="Calendrier des titres suivis">
+                <div class="cal-suivis-tete">
+                    <h3>Calendrier des suivis</h3>
+                    <select id="cal-liste-filtre" aria-label="Filtrer le calendrier par liste">
+                        <option value="">Toutes listes</option>
+                    </select>
+                </div>
+                <ul id="cal-suivis-list" class="cal-list">
+                    <li class="macro-vide">Chargement du calendrier…</li>
+                </ul>
+            </section>
             <section class="macro-groupe" data-groupe="macro">
                 <h3>Taux, volatilité, devises &amp; liquidité</h3>
                 <ul id="macro-list-macro" class="macro-list"></ul>

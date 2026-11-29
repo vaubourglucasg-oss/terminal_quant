@@ -9,6 +9,7 @@ import threading
 import hashlib
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone, timedelta
 
 import numpy as np
 import pandas as pd
@@ -616,6 +617,141 @@ def etiquette_macro(industrie, macro):
             return f"{cle} {'▲' if z >= 1 else ('▼' if z <= -1 else '▬')}"
     return None
 
+def _vers_date_utc(val):
+    """Convertit un timestamp Unix, une date ou un datetime en `datetime.date` UTC."""
+    if val is None:
+        return None
+    try:
+        if isinstance(val, (list, tuple)):
+            val = val[0] if val else None
+            if val is None:
+                return None
+        if isinstance(val, (int, float)) and not math.isnan(float(val)) and float(val) > 1e8:
+            return datetime.fromtimestamp(float(val), tz=timezone.utc).date()
+        if isinstance(val, datetime):
+            return val.date()
+        if hasattr(val, "year") and hasattr(val, "month") and hasattr(val, "day"):
+            return val
+        if isinstance(val, str) and len(val) >= 10:
+            return datetime.strptime(val[:10], "%Y-%m-%d").date()
+    except Exception:
+        return None
+    return None
+
+
+def extraire_calendrier_action(t, info: dict, hist_dividends=None, f_prix: float = 1.0,
+                               devise: str = "", div_yield=None) -> dict:
+    """Extrait la prochaine publication de résultats et le prochain détachement de dividende
+    (confirmé via Yahoo ou projeté selon la fréquence historique de versement)."""
+    aujourd_hui = datetime.now(timezone.utc).date()
+    cal = {}
+    try:
+        brut_cal = getattr(t, "calendar", None)
+        if isinstance(brut_cal, dict):
+            cal = brut_cal
+        elif hasattr(brut_cal, "to_dict"):
+            cal = brut_cal.to_dict()
+    except Exception:
+        cal = {}
+
+    # 1. Prochaine publication de résultats
+    candidats_res = []
+    for cle in ("Earnings Date", "Earnings High", "Earnings Low"):
+        d = _vers_date_utc(cal.get(cle))
+        if d and d >= aujourd_hui - timedelta(days=1):
+            candidats_res.append(d)
+    for cle in ("earningsTimestamp", "earningsTimestampStart", "earningsCallTimestampStart"):
+        d = _vers_date_utc(info.get(cle))
+        if d and d >= aujourd_hui - timedelta(days=1):
+            candidats_res.append(d)
+
+    resultat_date = min(candidats_res).isoformat() if candidats_res else None
+    resultat_estime = bool(info.get("isEarningsDateEstimate", True)) if resultat_date else False
+
+    # 2. Prochain détachement de dividende
+    div_date = None
+    div_estime = False
+    div_montant = _f(info.get("lastDividendValue")) or _f(info.get("dividendRate"))
+    if div_montant is not None and f_prix != 1.0 and div_montant > 5.0:
+        div_montant = div_montant * f_prix
+
+    d_ex_cal = _vers_date_utc(cal.get("Ex-Dividend Date"))
+    d_ex_info = _vers_date_utc(info.get("exDividendDate"))
+    d_ex = d_ex_cal or d_ex_info
+
+    if d_ex and d_ex >= aujourd_hui - timedelta(days=2):
+        div_date = d_ex.isoformat()
+        div_estime = False
+    else:
+        # Projection à partir de l'historique des versements sur les 15 derniers mois
+        dernier_ex = d_ex
+        cadence_jours = None
+        if hist_dividends is not None and len(hist_dividends) > 0:
+            try:
+                s_div = pd.to_numeric(hist_dividends, errors="coerce").dropna()
+                s_div = s_div[s_div > 0]
+                if len(s_div) > 0:
+                    dates_div = sorted({pd.Timestamp(idx).date() for idx in s_div.index})
+                    if dates_div:
+                        if dernier_ex is None or dates_div[-1] > dernier_ex:
+                            dernier_ex = dates_div[-1]
+                        if div_montant is None:
+                            div_montant = float(s_div.iloc[-1]) * f_prix
+                    recents = [d for d in dates_div if (aujourd_hui - d).days <= 390]
+                    nb = len(recents)
+                    if nb >= 10:
+                        cadence_jours = 30
+                    elif nb in (3, 4):
+                        cadence_jours = 91
+                    elif nb == 2:
+                        cadence_jours = 182
+                    elif nb == 1:
+                        cadence_jours = 365
+            except Exception:
+                pass
+
+        if dernier_ex and cadence_jours:
+            proj = dernier_ex + timedelta(days=cadence_jours)
+            while proj < aujourd_hui:
+                proj += timedelta(days=cadence_jours)
+            if (proj - aujourd_hui).days <= 375:
+                div_date = proj.isoformat()
+                div_estime = True
+
+    return {
+        "resultat_date": resultat_date,
+        "resultat_estime": resultat_estime,
+        "div_date": div_date,
+        "div_estime": div_estime,
+        "div_montant": round(div_montant, 4) if div_montant is not None else None,
+        "devise": devise,
+        "div_yield": round(div_yield, 2) if div_yield is not None else None,
+        "maj_cal": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+
+
+def rafraichir_calendrier_leger(ticker_symbol: str) -> dict | None:
+    """Interroge uniquement info/calendar/1y-dividends pour un titre suivi absent ou ancien."""
+    def charger():
+        try:
+            t = yf.Ticker(ticker_symbol)
+            info = t.info or {}
+            devise_brute = info.get("currency") or "USD"
+            devise, f_prix = DEVISES_SOUS_UNITE.get(devise_brute, (devise_brute, 1.0))
+            div = _f(info.get("trailingAnnualDividendYield"))
+            div_yield = div * 100.0 if div is not None else None
+            try:
+                divs = t.dividends
+            except Exception:
+                divs = None
+            cal = extraire_calendrier_action(t, info, hist_dividends=divs, f_prix=f_prix,
+                                             devise=devise, div_yield=div_yield)
+            cal["nom"] = info.get("shortName") or ticker_symbol
+            return cal
+        except Exception:
+            return None
+
+    return _avec_ttl(("cal_wl", ticker_symbol), 6 * 3600, charger)
 
 # --------------------------------------------------------------------------- #
 # Analyse d'une action depuis Yahoo Finance (Scheduler / Admin uniquement)
@@ -666,10 +802,12 @@ def analyser_action_brute(ticker_symbol, secteurs_cibles, rf_us, donnees_macro=N
 
         # ---- cours et historique ----
         try:
-            hist = t.history(period="2y")
+            hist = t.history(period="5y")
             close = (hist["Close"] * f_prix).dropna()
+            hist_divs = hist["Dividends"] if "Dividends" in hist.columns else None
         except Exception:
             close = None
+            hist_divs = None
         brut = _f(info.get("currentPrice")) or _f(info.get("regularMarketPrice"))
         prix = brut * f_prix if brut else (float(close.iloc[-1]) if close is not None and len(close) else None)
         if not prix or prix <= 0:
@@ -796,6 +934,25 @@ def analyser_action_brute(ticker_symbol, secteurs_cibles, rf_us, donnees_macro=N
         if g_imp is not None and g1 is not None and g_imp > g1 + 0.05:
             alertes.append("Le cours intègre une croissance nettement supérieure à celle retenue")
 
+        hist_5a = mm.calculer_historique_5ans(
+            close=close,
+            hist_dividends=hist_divs,
+            fin=fin,
+            bs=bs,
+            actions_actuelles=actions,
+            prix=prix,
+            per_actuel=per,
+            cap_actuelle=cap,
+            ca_actuel=ca,
+            bvps_actuel=bvps,
+            div_yield_actuel=div_yield,
+            k_fx=k,
+            f_prix=f_prix,
+        )
+        calendrier = extraire_calendrier_action(
+            t, info, hist_dividends=hist_divs, f_prix=f_prix, devise=devise, div_yield=div_yield
+        )
+
         row = {
             "ticker": ticker_symbol, "nom": info.get("shortName") or ticker_symbol, "secteur": secteur,
             "industrie": info.get("industry") or "", "est_fin": est_fin, "devise": devise, "prix": prix,
@@ -823,6 +980,7 @@ def analyser_action_brute(ticker_symbol, secteurs_cibles, rf_us, donnees_macro=N
             "part_vt": part_vt * 100 if part_vt is not None else None,
             "graham": graham, "pot_graham": ((graham / prix - 1) * 100) if graham else None,
             "macro": etiquette_macro(info.get("industry"), donnees_macro or {}), "alertes": alertes,
+            "calendrier": calendrier, **hist_5a
         }
         row = json_safe(row)
         sauvegarder_dans_cache(cle_cache, today, row, indice=indice, table=table_cible)
