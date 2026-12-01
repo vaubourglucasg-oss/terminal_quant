@@ -1654,3 +1654,77 @@ html.welcome-arrive body {
     transform: scale(1);
   }
 }
+
+/* ---------- Horaires d'ouverture & fermeture de la place boursière ---------- */
+.market-hours-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  background: var(--surface-alt);
+  border: 1px solid var(--trait);
+  border-radius: 4px;
+  padding: 3px 9px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.market-hours-badge:empty {
+  display: none;
+}
+
+.mh-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+
+.market-hours-badge.ouvert {
+  border-color: rgba(127, 196, 162, 0.35);
+}
+
+.market-hours-badge.ouvert .mh-dot {
+  background: var(--vert);
+}
+
+.market-hours-badge.ouvert .mh-etat {
+  color: var(--vert);
+  font-weight: 600;
+}
+
+.market-hours-badge.pause {
+  border-color: rgba(217, 171, 85, 0.35);
+}
+
+.market-hours-badge.pause .mh-dot {
+  background: var(--ambre);
+}
+
+.market-hours-badge.pause .mh-etat {
+  color: var(--ambre);
+  font-weight: 600;
+}
+
+.market-hours-badge.ferme .mh-etat {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.mh-place {
+  color: var(--encre);
+  font-weight: 500;
+}
+
+.mh-sep {
+  opacity: 0.5;
+}
+
+@media (max-width: 720px) {
+  .market-hours-badge .mh-detail,
+  .market-hours-badge .mh-sep {
+    display: none;
+  }
+}

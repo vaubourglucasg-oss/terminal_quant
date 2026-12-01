@@ -1431,6 +1431,176 @@ $(function () {
       if (inp) inp.focus();
     });
   }
+  // ---------- Horaires d'ouverture & fermeture en direct selon l'indice ----------
+  const PLACES_BOURSIERES = {
+    'SP 500':        { place: 'NYSE / NASDAQ',   tz: 'America/New_York',    ouv: [9, 30],  ferm: [16, 0] },
+    'NASDAQ 100':    { place: 'NASDAQ',          tz: 'America/New_York',    ouv: [9, 30],  ferm: [16, 0] },
+    'Dow Jones':     { place: 'NYSE',            tz: 'America/New_York',    ouv: [9, 30],  ferm: [16, 0] },
+    'TSX 60':        { place: 'TSX Toronto',     tz: 'America/Toronto',     ouv: [9, 30],  ferm: [16, 0] },
+    'CAC 40':        { place: 'Euronext Paris',  tz: 'Europe/Paris',        ouv: [9, 0],   ferm: [17, 30] },
+    'DAX 40':        { place: 'Xetra Francfort', tz: 'Europe/Berlin',       ouv: [9, 0],   ferm: [17, 30] },
+    'Euro Stoxx 50': { place: 'Zone Euro',       tz: 'Europe/Paris',        ouv: [9, 0],   ferm: [17, 30] },
+    'FTSE 100':      { place: 'LSE Londres',     tz: 'Europe/London',       ouv: [8, 0],   ferm: [16, 30] },
+    'Ibex 35':       { place: 'BME Madrid',      tz: 'Europe/Madrid',       ouv: [9, 0],   ferm: [17, 30] },
+    'FTSE MIB':      { place: 'Borsa Italiana',  tz: 'Europe/Rome',         ouv: [9, 0],   ferm: [17, 30] },
+    'AEX Pays-Bas':  { place: 'Euronext AMS',    tz: 'Europe/Amsterdam',    ouv: [9, 0],   ferm: [17, 30] },
+    'BEL 20':        { place: 'Euronext BRU',    tz: 'Europe/Brussels',     ouv: [9, 0],   ferm: [17, 30] },
+    'SMI Suisse':    { place: 'SIX Zurich',      tz: 'Europe/Zurich',       ouv: [9, 0],   ferm: [17, 30] },
+    'OMXS30':        { place: 'Nasdaq Stockholm',tz: 'Europe/Stockholm',    ouv: [9, 0],   ferm: [17, 30] },
+    'Nikkei 225':    { place: 'TSE Tokyo',       tz: 'Asia/Tokyo',          ouv: [9, 0],   ferm: [15, 30], pause: [[11, 30], [12, 30]] },
+    'Hang Seng':     { place: 'HKEX Hong Kong',  tz: 'Asia/Hong_Kong',      ouv: [9, 30],  ferm: [16, 0],  pause: [[12, 0],  [13, 0]] },
+    'CSI 300':       { place: 'SSE / SZSE',      tz: 'Asia/Shanghai',       ouv: [9, 30],  ferm: [15, 0],  pause: [[11, 30], [13, 0]] },
+    'ASX 200':       { place: 'ASX Sydney',      tz: 'Australia/Sydney',    ouv: [10, 0],  ferm: [16, 0] },
+    'Nifty 50':      { place: 'NSE Mumbai',      tz: 'Asia/Kolkata',        ouv: [9, 15],  ferm: [15, 30] },
+    'Bovespa':       { place: 'B3 São Paulo',    tz: 'America/Sao_Paulo',   ouv: [10, 0],  ferm: [17, 0] }
+  };
 
+  function partiesDansFuseau(dateObj, tz) {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      year: 'numeric', month: 'numeric', day: 'numeric',
+      weekday: 'short', hour: 'numeric', minute: 'numeric', second: 'numeric',
+      hour12: false
+    }).formatToParts(dateObj);
+    const val = t => parts.find(p => p.type === t)?.value || '';
+    const h = parseInt(val('hour'), 10);
+    return {
+      y: parseInt(val('year'), 10),
+      m: parseInt(val('month'), 10),
+      d: parseInt(val('day'), 10),
+      wd: val('weekday'), // Mon, Tue, Wed, Thu, Fri, Sat, Sun
+      h: h === 24 ? 0 : h,
+      min: parseInt(val('minute'), 10),
+      s: parseInt(val('second'), 10)
+    };
+  }
+
+  function dateExacteFuseau(y, m, d, hh, mm, tz) {
+    const cibleUtc = Date.UTC(y, m - 1, d, hh, mm, 0);
+    let estim = cibleUtc;
+    for (let i = 0; i < 2; i++) {
+      const p = partiesDansFuseau(new Date(estim), tz);
+      const vuUtc = Date.UTC(p.y, p.m - 1, p.d, p.h, p.min, p.s);
+      estim += (cibleUtc - vuUtc);
+    }
+    return new Date(estim);
+  }
+
+  function formaterDuree(ms) {
+    const totalMin = Math.max(1, Math.ceil(ms / 60000));
+    const j = Math.floor(totalMin / 1440);
+    const h = Math.floor((totalMin % 1440) / 60);
+    const m = totalMin % 60;
+    if (j > 0) return `${j} j ${h} h`;
+    if (h > 0) return `${h} h ${String(m).padStart(2, '0')}`;
+    return `${m} min`;
+  }
+
+  function evaluerSessionPlace(cfgPlace, maintenant) {
+    const p = partiesDansFuseau(maintenant, cfgPlace.tz);
+    const estWeekEnd = p.wd === 'Sat' || p.wd === 'Sun';
+    const minJour = p.h * 60 + p.min;
+    const minOuv = cfgPlace.ouv[0] * 60 + cfgPlace.ouv[1];
+    const minFerm = cfgPlace.ferm[0] * 60 + cfgPlace.ferm[1];
+
+    const dtOuvAuj = dateExacteFuseau(p.y, p.m, p.d, cfgPlace.ouv[0], cfgPlace.ouv[1], cfgPlace.tz);
+    const dtFermAuj = dateExacteFuseau(p.y, p.m, p.d, cfgPlace.ferm[0], cfgPlace.ferm[1], cfgPlace.tz);
+    const fmtHeureLoc = d => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const plageLocale = `${fmtHeureLoc(dtOuvAuj)} – ${fmtHeureLoc(dtFermAuj)}`;
+    const plagePlace = `${String(cfgPlace.ouv[0]).padStart(2, '0')}:${String(cfgPlace.ouv[1]).padStart(2, '0')} – ${String(cfgPlace.ferm[0]).padStart(2, '0')}:${String(cfgPlace.ferm[1]).padStart(2, '0')}`;
+
+    // 1. Pause déjeuner (Asie)
+    if (!estWeekEnd && cfgPlace.pause) {
+      const minP1 = cfgPlace.pause[0][0] * 60 + cfgPlace.pause[0][1];
+      const minP2 = cfgPlace.pause[1][0] * 60 + cfgPlace.pause[1][1];
+      if (minJour >= minP1 && minJour < minP2) {
+        const dtReprise = dateExacteFuseau(p.y, p.m, p.d, cfgPlace.pause[1][0], cfgPlace.pause[1][1], cfgPlace.tz);
+        return {
+          etat: 'pause',
+          statut: 'Pause',
+          detail: `${plageLocale} · Reprend dans ${formaterDuree(dtReprise - maintenant)}`,
+          tooltip: `${cfgPlace.place} (${plagePlace} heure locale) · Séance interrompue pour la pause déjeuner.`
+        };
+      }
+    }
+
+    // 2. Séance ouverte
+    if (!estWeekEnd && minJour >= minOuv && minJour < minFerm) {
+      return {
+        etat: 'ouvert',
+        statut: 'Ouvert',
+        detail: `${plageLocale} · Ferme dans ${formaterDuree(dtFermAuj - maintenant)}`,
+        tooltip: `${cfgPlace.place} (${plagePlace} heure locale) · Cotation en cours.`
+      };
+    }
+
+    // 3. Séance fermée : calcul de la prochaine ouverture ouvrée
+    let decalageJours = 0;
+    if (!estWeekEnd && minJour < minOuv) {
+      decalageJours = 0;
+    } else if (p.wd === 'Fri') {
+      decalageJours = 3;
+    } else if (p.wd === 'Sat') {
+      decalageJours = 2;
+    } else {
+      decalageJours = 1;
+    }
+    const dtProchaineOuv = dateExacteFuseau(p.y, p.m, p.d + decalageJours, cfgPlace.ouv[0], cfgPlace.ouv[1], cfgPlace.tz);
+    return {
+      etat: 'ferme',
+      statut: 'Fermé',
+      detail: `${plageLocale} · Ouvre dans ${formaterDuree(dtProchaineOuv - maintenant)}`,
+      tooltip: `${cfgPlace.place} (${plagePlace} heure locale) · Prochaine ouverture : ${dtProchaineOuv.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}.`
+    };
+  }
+
+  function majHorairesBourse() {
+    const badge = document.getElementById('market-hours-badge');
+    if (!badge || !CFG || !CFG.indice) return;
+
+    const maintenant = new Date();
+    const nomIndice = CFG.indice;
+
+    if (nomIndice === 'Tous les marchés') {
+      const zones = [
+        { nom: 'Asie', ref: PLACES_BOURSIERES['Nikkei 225'] },
+        { nom: 'Europe', ref: PLACES_BOURSIERES['CAC 40'] },
+        { nom: 'US', ref: PLACES_BOURSIERES['SP 500'] }
+      ];
+      const etats = zones.map(z => ({ nom: z.nom, res: evaluerSessionPlace(z.ref, maintenant) }));
+      const ouvertes = etats.filter(z => z.res.etat === 'ouvert').map(z => z.nom);
+      const classe = ouvertes.length > 0 ? 'ouvert' : 'ferme';
+      const resume = ouvertes.length > 0
+        ? `Sessions actives : ${ouvertes.join(', ')}`
+        : 'Toutes les grandes places sont fermées';
+
+      badge.className = `market-hours-badge ${classe}`;
+      badge.title = etats.map(z => `${z.nom} : ${z.res.statut} (${z.res.detail})`).join(' | ');
+      badge.innerHTML = `<span class="mh-dot" aria-hidden="true"></span>`
+        + `<span class="mh-place">Marchés mondiaux</span>`
+        + `<span class="mh-sep">·</span>`
+        + `<span class="mh-detail">${esc(resume)}</span>`;
+      return;
+    }
+
+    const cfgPlace = PLACES_BOURSIERES[nomIndice];
+    if (!cfgPlace) {
+      badge.style.display = 'none';
+      return;
+    }
+
+    const info = evaluerSessionPlace(cfgPlace, maintenant);
+    badge.className = `market-hours-badge ${info.etat}`;
+    badge.title = info.tooltip;
+    badge.innerHTML = `<span class="mh-dot" aria-hidden="true"></span>`
+      + `<span class="mh-place">${esc(cfgPlace.place)}</span>`
+      + `<span class="mh-etat">${esc(info.statut)}</span>`
+      + `<span class="mh-sep">·</span>`
+      + `<span class="mh-detail">${esc(info.detail)}</span>`;
+  }
+
+  majHorairesBourse();
+  setInterval(majHorairesBourse, 30000);
+  
   Object.assign(window.Quant, { src, majResume, focaliserTicker, chargerContexteMacro, chargerCalendrierSuivis, assurerModaleGuide });
 });
