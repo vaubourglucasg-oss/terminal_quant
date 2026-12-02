@@ -1,7 +1,8 @@
 /* parametres.js — zone « Paramètres » (bouton dans la barre latérale, fenêtre à onglets).
    Dépend de window.Quant (dashboard.js) et window.Reglages (reglages.js). À charger APRÈS compare.js.
    - Affichage, Score : effet immédiat (le score est recalculé par /api/scores, sans relancer l'analyse).
-   - Valorisation, Analyse : modifient les calculs de chaque titre -> « Appliquer et relancer l'analyse ». */
+   - Valorisation, Analyse : modifient les paramètres de calcul -> « Appliquer et relancer l'analyse ».
+   - Le vidage et le rechargement du cache global sont réservés à l'interface Admin. */
 $(function () {
   const Q = window.Quant, R = window.Reglages, T = window.Theme;
   if (!Q || !R) { console.warn('parametres.js : window.Quant ou window.Reglages est absent.'); return; }
@@ -9,9 +10,12 @@ $(function () {
   const relanceInitiale = R.relance();
   let onglet = 'affichage', minuteur = null, enAttenteDeFin = false;
 
-  // Ligne ~9 : Ajoute l'index 15
-  const COLONNES = [[2, 'Secteur'], [3, 'Cours'], [4, 'Score'], [5, 'Profil (barres)'], [6, 'Signal'], [7, 'Marge de sécurité'],
-    [8, 'Valeur estimée'], [9, 'ROIC − WACC'], [10, 'FCF yield'], [11, 'PER'], [12, 'Croissance CA 3 ans'], [13, 'Volatilité'], [14, 'Momentum 12-1'], [15, 'Mise à jour']];
+  const COLONNES = [
+    [2, 'Secteur'], [3, 'Cours'], [4, 'Score'], [5, 'Score LT'], [6, 'Score CT'],
+    [7, 'Profil (barres)'], [8, 'Signal'], [9, 'Marge de sécurité'], [10, 'Valeur estimée'],
+    [11, 'ROIC − WACC'], [12, 'FCF yield'], [13, 'PER'], [14, 'Croissance CA 3 ans'],
+    [15, 'Volatilité'], [16, 'Momentum 12-1'], [17, 'Mise à jour']
+  ];
   const FACTEURS = [['valo', 'Valorisation'], ['qual', 'Qualité'], ['crois', 'Croissance'], ['risq', 'Risque (sécurité)'], ['mom', 'Momentum']];
   const PROFILS = [['equilibre', 'Équilibré', [30, 25, 15, 15, 15]], ['value', 'Value', [45, 20, 10, 15, 10]], ['qualite', 'Qualité', [20, 40, 15, 15, 10]],
     ['croissance', 'Croissance', [20, 20, 35, 10, 15]], ['defensif', 'Défensif', [20, 25, 5, 40, 10]], ['momentum', 'Momentum', [15, 15, 15, 10, 45]]];
@@ -33,6 +37,13 @@ $(function () {
     `<label class="prm-case"${aide(info)}><input type="checkbox" data-path="${chemin}"${R.lire(chemin) ? ' checked' : ''}><span>${label}</span></label>`;
   const bouton = (id, texte, extra) => `<button type="button" class="lien-bouton" id="${id}"${extra || ''}>${texte}</button>`;
 
+  const estColonneVisible = idx => {
+    if (Q.table && typeof Q.table.column === 'function') {
+      return Q.table.column(idx).visible();
+    }
+    return !R.lire('affichage.masquees').includes(idx);
+  };
+
   // ---------- contenu des onglets ----------
   const PANNEAUX = {
     affichage: () => `
@@ -44,13 +55,13 @@ $(function () {
       ${chk('affichage.daltonien', 'Palette adaptée au daltonisme (bleu / orange au lieu de vert / rouge)', 'Ne s\'applique pas aux graphiques détaillés')}
       ${chk('affichage.resume', 'Afficher la phrase de résumé')}
       ${chk('affichage.filtres', 'Afficher le panneau de filtres')}
-      <fieldset class="prm-cols"><legend>Colonnes visibles</legend>
-        ${COLONNES.map(([i, nom]) => `<label class="prm-case"><input type="checkbox" data-col="${i}"${R.lire('affichage.masquees').includes(i) ? '' : ' checked'}><span>${nom}</span></label>`).join('')}
+      <fieldset class="prm-cols"><legend>Colonnes visibles (18 colonnes au total)</legend>
+        ${COLONNES.map(([i, nom]) => `<label class="prm-case"><input type="checkbox" data-col="${i}"${estColonneVisible(i) ? ' checked' : ''}><span>${nom}</span></label>`).join('')}
       </fieldset>
       <div class="prm-actions">${bouton('prm-reset-zone', 'Rétablir l\'affichage', ' data-zone="affichage"')}</div>`,
 
     score: () => `
-      <p class="prm-note">Le score est un classement relatif à l'indice. Changer ces réglages recalcule le classement tout de suite, sans relancer l'analyse.</p>
+      <p class="prm-note">Le score est un classement relatif à l'indice. Changer ces pondérations recalcule immédiatement le score composite et les classements tout de suite, sans relancer l'analyse.</p>
       <div class="prm-presets"><span>Profils :</span>${PROFILS.map(([id, nom]) => bouton('', nom, ` data-profil="${id}"`).replace(' id=""', '')).join('')}</div>
       ${FACTEURS.map(([k, nom]) => `<label class="prm-champ"><span>${nom}</span><span class="prm-rng"><input type="range" data-path="score.poids.${k}" min="0" max="100" step="5" value="${R.lire('score.poids.' + k)}">`
         + `<output data-poids="${k}"></output></span></label>`).join('')}
@@ -76,14 +87,14 @@ $(function () {
 
     analyse: () => `
       ${rng('analyse.concurrence', 'Titres analysés en parallèle', 1, 10, 1, '', 'Plus haut = plus rapide, mais Yahoo risque de limiter les requêtes (erreur 429)')}
-      <p class="prm-note">Si l'analyse affiche beaucoup de titres « sans données », baissez cette valeur à 2 ou 3 et videz le cache.</p>
-      <div class="prm-actions">${bouton('prm-cache', 'Vider le cache et relancer')}${bouton('prm-reset-zone', 'Rétablir l\'analyse', ' data-zone="analyse"')}</div>`,
+      <p class="prm-note">Le vidage et le rechargement du cache global sont réservés à l'interface Admin.</p>
+      <div class="prm-actions">${bouton('prm-reset-zone', 'Rétablir l\'analyse', ' data-zone="analyse"')}</div>`,
 
     donnees: () => `
       <p class="prm-note">Les réglages sont enregistrés dans ce navigateur. Exportez-les pour les sauvegarder ou les reprendre ailleurs.</p>
       <div class="prm-actions">${bouton('prm-export', 'Exporter les réglages')}
         <label class="lien-bouton prm-fichier">Importer…<input type="file" id="prm-import" accept=".json,application/json" hidden></label></div>
-      <div class="prm-actions">${bouton('prm-favoris', 'Effacer mes favoris')}${bouton('prm-reset-tout', 'Tout rétablir')}</div>`
+      <div class="prm-actions">${bouton('prm-favoris', 'Effacer mes listes de suivi')}${bouton('prm-reset-tout', 'Tout rétablir')}</div>`
   };
 
   // ---------- fenêtre ----------
@@ -195,15 +206,6 @@ $(function () {
     R.reinitialiser(this.dataset.zone); rendre(); reagir(this.dataset.zone);
   });
   $(dlg).on('click', '#prm-relancer', () => location.reload());
-  $(dlg).on('click', '#prm-cache', async function () {
-    message('Vidage du cache…');
-    try {
-      const rep = await fetch('/api/cache/vider', { method: 'POST' });
-      const d = await rep.json();
-      message(`${d.supprimes} analyses supprimées, rechargement…`);
-      setTimeout(() => location.reload(), 700);
-    } catch (e) { message('Impossible de vider le cache : ' + e.message); }
-  });
   $(dlg).on('click', '#prm-export', function () {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([R.exporter()], { type: 'application/json' }));
@@ -218,9 +220,28 @@ $(function () {
     lecteur.onload = () => { if (R.importer(String(lecteur.result))) location.reload(); else message('Fichier de réglages invalide.'); };
     lecteur.readAsText(f);
   });
-  $(dlg).on('click', '#prm-favoris', function () {
-    if (!confirm('Effacer tous les favoris ?')) return;
-    try { localStorage.removeItem('quant_favoris'); } catch (e) { /* stockage indisponible */ }
+  $(dlg).on('click', '#prm-favoris', async function () {
+    if (!confirm('Retirer tous les titres de vos listes de suivi ?')) return;
+    message('Suppression des titres suivis…');
+    try {
+      const brut = JSON.parse(localStorage.getItem('quant_watchlists') || 'null');
+      const items = (brut && brut.items) ? brut.items : {};
+      const requetes = [];
+      Object.entries(items).forEach(([ticker, listes]) => {
+        if (Array.isArray(listes)) {
+          listes.forEach(listName => {
+            requetes.push(fetch('/api/user/watchlists', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'toggle', list_name: listName, ticker })
+            }));
+          });
+        }
+      });
+      if (requetes.length) await Promise.allSettled(requetes);
+      localStorage.removeItem('quant_watchlists');
+      localStorage.removeItem('quant_favoris');
+    } catch (e) { /* stockage indisponible */ }
     location.reload();
   });
   $(dlg).on('click', '#prm-reset-tout', function () {
