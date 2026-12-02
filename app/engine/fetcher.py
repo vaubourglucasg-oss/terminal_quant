@@ -227,18 +227,43 @@ def init_cache_db():
                     version INTEGER,
                     data TEXT,
                     last_updated TEXT,
-                    indice TEXT,
+                    indice TEXT NOT NULL DEFAULT '',
                     categorie TEXT,
-                    PRIMARY KEY (ticker, date, version)
+                    PRIMARY KEY (ticker, date, version, indice)
                 )
             """)
-            cols = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+            infos = conn.execute(f"PRAGMA table_info({table})").fetchall()
+            cols = [r["name"] for r in infos]
             if "last_updated" not in cols:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN last_updated TEXT")
             if "indice" not in cols:
-                conn.execute(f"ALTER TABLE {table} ADD COLUMN indice TEXT")
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN indice TEXT NOT NULL DEFAULT ''")
             if "categorie" not in cols:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN categorie TEXT")
+
+            # Migration si la clé primaire n'inclut pas encore la colonne indice
+            infos = conn.execute(f"PRAGMA table_info({table})").fetchall()
+            pk_indice = next((r["pk"] for r in infos if r["name"] == "indice"), 0)
+            if pk_indice == 0:
+                conn.execute(f"""
+                    CREATE TABLE {table}_new (
+                        ticker TEXT,
+                        date TEXT,
+                        version INTEGER,
+                        data TEXT,
+                        last_updated TEXT,
+                        indice TEXT NOT NULL DEFAULT '',
+                        categorie TEXT,
+                        PRIMARY KEY (ticker, date, version, indice)
+                    )
+                """)
+                conn.execute(f"""
+                    INSERT OR REPLACE INTO {table}_new (ticker, date, version, data, last_updated, indice, categorie)
+                    SELECT ticker, date, version, data, last_updated, COALESCE(indice, ''), categorie
+                    FROM {table}
+                """)
+                conn.execute(f"DROP TABLE {table}")
+                conn.execute(f"ALTER TABLE {table}_new RENAME TO {table}")
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS cache_meta (
@@ -354,7 +379,7 @@ def sauvegarder_dans_cache(ticker, date_str, data, indice=None, categorie="actio
             conn.execute(f"""
                 INSERT OR REPLACE INTO {table} (ticker, date, version, data, last_updated, indice, categorie)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (ticker, date_str, VERSION_SCHEMA, json.dumps(json_safe(data)), now_iso, indice, categorie))
+            """, (ticker, date_str, VERSION_SCHEMA, json.dumps(json_safe(data)), now_iso, indice or "", categorie))
             conn.commit()
         finally:
             conn.close()
@@ -398,16 +423,31 @@ def valider_staging_vers_cache(indices_cibles: list[str] | None = None) -> int:
             conn.execute("ROLLBACK")
             return 0
 
-        tickers_maj = list({r["ticker"] for r in rows})
-        for i in range(0, len(tickers_maj), 200):
-            lot = tickers_maj[i:i + 200]
-            ph = ",".join("?" for _ in lot)
-            conn.execute(f"DELETE FROM cache_actions WHERE ticker IN ({ph})", lot)
+        par_indice: dict[str, list[str]] = {}
+        for r in rows:
+            idx_val = r["indice"] or ""
+            par_indice.setdefault(idx_val, []).append(r["ticker"])
+
+        for idx_val, tks in par_indice.items():
+            tks_uniques = list(set(tks))
+            for i in range(0, len(tks_uniques), 200):
+                lot = tks_uniques[i:i + 200]
+                ph = ",".join("?" for _ in lot)
+                if idx_val:
+                    conn.execute(
+                        f"DELETE FROM cache_actions WHERE indice = ? AND ticker IN ({ph})",
+                        [idx_val, *lot]
+                    )
+                else:
+                    conn.execute(
+                        f"DELETE FROM cache_actions WHERE (indice IS NULL OR indice = '') AND ticker IN ({ph})",
+                        lot
+                    )
 
         conn.executemany("""
             INSERT OR REPLACE INTO cache_actions (ticker, date, version, data, last_updated, indice, categorie)
             VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, [(r["ticker"], r["date"], r["version"], r["data"], r["last_updated"], r["indice"], r["categorie"]) for r in rows])
+        """, [(r["ticker"], r["date"], r["version"], r["data"], r["last_updated"], r["indice"] or "", r["categorie"]) for r in rows])
 
         if indices_cibles:
             ph = ",".join("?" for _ in indices_cibles)
@@ -439,9 +479,9 @@ def statut_indices_cache(tous_indices: list[str], forcer_sync: bool = True) -> d
     conn = _conn_cache()
     try:
         rows = conn.execute("""
-            SELECT indice, COUNT(DISTINCT ticker) AS nb, MIN(last_updated) AS maj
+            SELECT indice, COUNT(DISTINCT ticker) AS nb, MAX(last_updated) AS maj
             FROM cache_actions
-            WHERE version = ? AND indice IS NOT NULL
+            WHERE version = ? AND indice IS NOT NULL AND indice != ''
             GROUP BY indice
         """, (VERSION_SCHEMA,)).fetchall()
         for r in rows:

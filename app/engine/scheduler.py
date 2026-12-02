@@ -4,7 +4,7 @@ import random
 import logging
 import sqlite3
 import threading
-from datetime import datetime, time as dtime, timezone
+from datetime import datetime, time as dtime, timezone, timedelta
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -51,27 +51,30 @@ def _continent_de(nom_indice: str) -> str:
 
 def construire_file_intelligente() -> list[tuple[str, str]]:
     """
-    1. Remplit tous les indices manquants ou incomplets d'un continent, puis du suivant.
-    2. Une fois tous les continents complets, trie tous les indices du plus vieux au plus récent.
+    Trie tous les indices strictement du plus vieux au plus récent
+    (les indices jamais mis à jour passent en premier).
     """
     stats = statut_indices_cache(TOUS_LES_INDICES)
+
+    # Tri par date de mise à jour croissante (None ou "" en premier)
+    indices_tries = sorted(
+        TOUS_LES_INDICES,
+        key=lambda idx: stats.get(idx, {}).get("maj") or ""
+    )
+
     file_ordonnee: list[tuple[str, str]] = []
-    complets: list[str] = []
+    for idx in indices_tries:
+        maj = stats.get(idx, {}).get("maj")
+        nb_cache = stats.get(idx, {}).get("nb", 0)
+        nb_attendus = len(obtenir_tickers_pour_indice(idx))
 
-    for cont in ORDRE_CONTINENTS:
-        for idx in REGIONS.get(cont, []):
-            nb_cache = stats.get(idx, {}).get("nb", 0)
-            nb_attendus = len(obtenir_tickers_pour_indice(idx))
-            seuil = max(1, int(nb_attendus * 0.6))
-            if nb_cache < seuil:
-                file_ordonnee.append((idx, f"Continent : {cont} ({nb_cache}/{nb_attendus})"))
-            else:
-                complets.append(idx)
+        if not maj:
+            libelle = f"Jamais chargé ({nb_cache}/{nb_attendus})"
+        else:
+            date_propre = maj[:16].replace("T", " ")
+            libelle = f"Plus vieux ({date_propre} – {nb_cache}/{nb_attendus})"
 
-    complets.sort(key=lambda idx: stats[idx]["maj"] or "")
-    for idx in complets:
-        maj = stats[idx]["maj"] or "ancien"
-        file_ordonnee.append((idx, f"Plus vieux ({maj[:16].replace('T', ' ')})"))
+        file_ordonnee.append((idx, libelle))
 
     return file_ordonnee
 
@@ -363,6 +366,7 @@ def demarrer_scheduler() -> BackgroundScheduler:
     _scheduler.add_job(
         job_staggered_indices,
         trigger=IntervalTrigger(hours=5, timezone=PARIS_TZ),
+        next_run_time=datetime.now(PARIS_TZ) + timedelta(seconds=30),
         id="job_staggered_indices",
         replace_existing=True,
         max_instances=1
