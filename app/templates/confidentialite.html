@@ -1,0 +1,59 @@
+{% extends "legal_base.html" %}
+
+{% block legal_content %}
+<p class="legal-intro">
+    La présente Politique de Confidentialité décrit la manière dont <strong>Terminal Quantitatif</strong> collecte, utilise et protège vos données personnelles conformément au Règlement Général sur la Protection des Données (RGPD — Règlement UE 2016/679) et à la loi Informatique et Libertés.
+</p>
+
+<section class="legal-section">
+    <h2>1. Données personnelles collectées</h2>
+    <p>Dans le cadre de l'utilisation du terminal, seules les données strictement nécessaires au fonctionnement du compte utilisateur sont collectées :</p>
+    <ul class="legal-liste">
+        <li><strong>Identifiants de compte :</strong> adresse e-mail et mot de passe chiffré par hachage cryptographique sécurisé (jamais conservé en clair).</li>
+        <li><strong>Préférences d'interface :</strong> paramètres d'affichage, hypothèses de valorisation personnalisées et choix de thème (sombre ou clair).</li>
+        <li><strong>Listes de suivi (watchlists) :</strong> titres financiers suivis et libellés de listes enregistrés par l'utilisateur.</li>
+    </ul>
+    <p class="legal-note-encadre">
+        <strong>Aucune donnée bancaire ou de paiement :</strong> le service étant actuellement 100 % gratuit, aucune coordonnée bancaire, numéro de carte ou information de facturation n'est collectée, traitée ni stockée.
+    </p>
+</section>
+
+<section class="legal-section">
+    <h2>2. Finalité du traitement et durée de conservation</h2>
+    <p>
+        Vos données sont traitées exclusivement pour assurer l'authentification sécurisée à votre espace personnel, la sauvegarde de vos préférences d'analyse et la conservation de vos listes de suivi multi-listes. Elles ne sont jamais vendues, louées ou cédées à des tiers à des fins commerciales ou publicitaires.
+    </p>
+    <p>
+        Les données sont conservées tant que votre compte utilisateur demeure actif. Elles font l'objet d'une <strong>suppression intégrale et définitive sur simple demande</strong> auprès de l'éditeur ou lors de la suppression de votre compte.
+    </p>
+</section>
+
+<section class="legal-section">
+    <h2>3. Vos droits (RGPD)</h2>
+    <p>Conformément à la réglementation européenne en vigueur, vous disposez des droits suivants sur vos données personnelles :</p>
+    <ul class="legal-liste">
+        <li><strong>Droit d'accès et de rectification :</strong> obtenir confirmation du traitement de vos données et demander la correction d'informations inexactes.</li>
+        <li><strong>Droit à la portabilité :</strong> recevoir les données que vous avez fournies dans un format structuré et lisible par machine.</li>
+        <li><strong>Droit à l'effacement (suppression) et à la limitation :</strong> demander la suppression définitive de votre compte et de toutes les données associées.</li>
+    </ul>
+    <p>
+        Pour exercer l'un de ces droits, il suffit d'adresser votre demande par e-mail à l'éditeur : <strong>{{ editeur.email }}</strong>. Vous disposez également du droit d'introduire une réclamation auprès de la CNIL (<em>www.cnil.fr</em>).
+    </p>
+</section>
+
+<section class="legal-section" id="cookies">
+    <h2>4. Politique de Cookies</h2>
+    <div class="legal-card">
+        <p style="margin-top: 0;">
+            Le site <strong>Terminal Quantitatif</strong> utilise exclusivement des cookies et stockages locaux <strong>strictement nécessaires au fonctionnement technique</strong> du service :
+        </p>
+        <ul class="legal-liste">
+            <li><strong>Cookie de session d'authentification (<code>tq_session</code>) :</strong> cookie technique signé (HttpOnly) indispensable pour maintenir votre connexion sécurisée entre les pages.</li>
+            <li><strong>Stockage local de préférence d'interface :</strong> mémorisation de votre thème visuel (mode sombre ou clair) et de vos réglages de screener côté navigateur.</li>
+        </ul>
+        <p style="margin-bottom: 0;">
+            Aucun cookie publicitaire, aucun cookie d'analyse d'audience tiers et aucun traceur comportemental n'est déposé. Conformément aux recommandations de la CNIL relatives aux traceurs strictement nécessaires à la fourniture d'un service expressément demandé par l'utilisateur, <strong>aucun bandeau de consentement bloquant n'est requis</strong>.
+        </p>
+    </div>
+</section>
+{% endblock %}

@@ -95,27 +95,32 @@ async def register_post(request: Request):
     email = str(form.get("email", "")).strip()
     mot_de_passe = str(form.get("password", ""))
     confirmation = str(form.get("password_confirm", ""))
+    accept_cgu = bool(form.get("accept_cgu"))
 
     if not email or not mot_de_passe or not confirmation:
         return templates.TemplateResponse(request=request, name="register.html",
-                                          context={"erreur": "Veuillez remplir tous les champs."})
+                                          context={"erreur": "Veuillez remplir tous les champs.", "email": email})
+
+    if not accept_cgu:
+        return templates.TemplateResponse(request=request, name="register.html",
+                                          context={"erreur": "Veuillez accepter les CGU et reconnaître que cet outil ne fournit aucun conseil en investissement.", "email": email})
 
     if not RE_EMAIL.match(email):
         return templates.TemplateResponse(request=request, name="register.html",
-                                          context={"erreur": "Adresse e-mail invalide."})
+                                          context={"erreur": "Adresse e-mail invalide.", "email": email})
 
     if len(mot_de_passe) < 8:
         return templates.TemplateResponse(request=request, name="register.html",
-                                          context={"erreur": "Le mot de passe doit contenir au moins 8 caracteres."})
+                                          context={"erreur": "Le mot de passe doit contenir au moins 8 caracteres.", "email": email})
 
     if mot_de_passe != confirmation:
         return templates.TemplateResponse(request=request, name="register.html",
-                                          context={"erreur": "Les mots de passe ne correspondent pas."})
+                                          context={"erreur": "Les mots de passe ne correspondent pas.", "email": email})
 
     user = creer_utilisateur(email, mot_de_passe)
     if not user:
         return templates.TemplateResponse(request=request, name="register.html",
-                                          context={"erreur": "Un compte existe deja avec cette adresse."})
+                                          context={"erreur": "Un compte existe deja avec cette adresse.", "email": email})
 
     request.session["user_id"] = user["id"]
     request.session["user_email"] = user["email"]

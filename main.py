@@ -14,6 +14,7 @@ from app.api.calendrier_routes import router as calendrier_router
 from app.api.auth_routes import router as auth_router
 from app.api.user_routes import router as user_router
 from app.api.admin_routes import router as admin_router
+from app.api.legal_routes import router as legal_router
 from app.engine.auth import init_db, creer_ou_mettre_a_jour_admin
 from app.engine.scheduler import demarrer_scheduler, arreter_scheduler
 
@@ -89,6 +90,7 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 app.include_router(auth_router)
 app.include_router(user_router)
 app.include_router(admin_router)
+app.include_router(legal_router)
 app.include_router(api_router)
 app.include_router(mindmap_router)
 app.include_router(journal_router)

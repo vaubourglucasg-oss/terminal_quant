@@ -7,44 +7,52 @@
     <script src="/static/theme.js"></script>
     <link rel="stylesheet" href="/static/style.css">
     <style>
-        :root {
-            --papier: #121211;
-            --surface: #1a1a18;
-            --encre: #ece8df;
-            --muted: #98948a;
-            --trait: #2d2c29;
-            --marine: #e4dece;
-            --marine-fonce: #cdc6b3;
-            --rouge-pale: rgba(222, 133, 125, 0.13);
-            --rouge: #de857d;
-        }
         body {
             margin: 0;
-            font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: var(--papier, #121211);
-            color: var(--encre, #ece8df);
+            font-family: var(--police, 'IBM Plex Sans', system-ui, sans-serif);
+            background: var(--papier);
+            color: var(--encre);
             min-height: 100vh;
             display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 24px 20px 18px;
             box-sizing: border-box;
         }
-        .auth-page { width: 100%; max-width: 400px; margin: 0 auto; }
-        .auth-page h1 { font-size: 1.6rem; margin: 0 0 6px; font-weight: 600; color: var(--encre, #ece8df); }
-        .auth-page .sous-titre { color: var(--muted, #98948a); margin: 0 0 24px; font-size: 0.95rem; }
-        .auth-form { background: var(--surface, #1a1a18); border: 1px solid var(--trait, #2d2c29); border-radius: 6px; padding: 28px 24px; box-sizing: border-box; }
-        .auth-form label { display: block; font-size: .85rem; color: var(--muted, #98948a); margin-bottom: 16px; }
+        .auth-page { width: 100%; max-width: 420px; margin: auto; }
+        .auth-page h1 { font-size: 1.6rem; margin: 0 0 6px; font-weight: 600; color: var(--encre); }
+        .auth-page .sous-titre { color: var(--muted); margin: 0 0 24px; font-size: 0.95rem; }
+        .auth-form { background: var(--surface); border: 1px solid var(--trait); border-radius: 6px; padding: 28px 24px; box-sizing: border-box; }
+        .auth-form label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 16px; }
         .auth-form input[type=email],
-        .auth-form input[type=password] { width: 100%; font: inherit; font-size: .95rem; padding: 10px 12px; border: 1px solid var(--trait, #2d2c29); border-radius: 4px; background: var(--papier, #121211); color: var(--encre, #ece8df); margin-top: 6px; box-sizing: border-box; }
-        .auth-form input:focus { border-color: var(--marine, #e4dece); outline: none; }
-        .auth-form .bouton { width: 100%; margin-top: 10px; font: inherit; font-weight: 600; background: var(--marine, #e4dece); color: var(--papier, #121211); border: 0; border-radius: 4px; padding: 10px 18px; cursor: pointer; transition: background .15s ease; }
-        .auth-form .bouton:hover { background: var(--marine-fonce, #cdc6b3); }
-        .auth-erreur { background: var(--rouge-pale, rgba(222, 133, 125, 0.13)); color: var(--rouge, #de857d); padding: 10px 12px; border-radius: 4px; font-size: .88rem; margin-bottom: 16px; border: 1px solid var(--rouge, #de857d); }
-        .auth-lien { text-align: center; margin-top: 20px; font-size: .88rem; color: var(--muted, #98948a); }
-        .auth-lien a { color: var(--marine, #e4dece); text-decoration: none; font-weight: 500; }
+        .auth-form input[type=password] { width: 100%; font: inherit; font-size: .95rem; padding: 10px 12px; border: 1px solid var(--trait); border-radius: 4px; background: var(--papier); color: var(--encre); margin-top: 6px; box-sizing: border-box; }
+        .auth-form input:focus { border-color: var(--marine); outline: none; }
+        .auth-form .bouton { width: 100%; margin-top: 10px; font: inherit; font-weight: 600; background: var(--marine); color: var(--papier); border: 0; border-radius: 4px; padding: 10px 18px; cursor: pointer; transition: background .15s ease; }
+        .auth-form .bouton:hover { background: var(--marine-fonce); }
+        .auth-erreur { background: var(--rouge-pale); color: var(--rouge); padding: 10px 12px; border-radius: 4px; font-size: .88rem; margin-bottom: 16px; border: 1px solid var(--rouge); }
+        .auth-lien { text-align: center; margin-top: 20px; font-size: .88rem; color: var(--muted); }
+        .auth-lien a { color: var(--marine); text-decoration: none; font-weight: 500; }
         .auth-lien a:hover { text-decoration: underline; }
-        .auth-form small { color: var(--muted, #98948a); font-size: .78rem; display: block; margin-top: 4px; }
+        .auth-form small { color: var(--muted); font-size: .78rem; display: block; margin-top: 4px; }
+        .auth-form label.auth-cgu {
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            font-size: .8rem;
+            line-height: 1.45;
+            color: var(--muted);
+            margin: 4px 0 16px;
+            cursor: pointer;
+        }
+        .auth-form label.auth-cgu input[type=checkbox] {
+            margin-top: 3px;
+            flex-shrink: 0;
+            accent-color: var(--marine);
+        }
+        .auth-form label.auth-cgu a {
+            color: var(--marine);
+            text-decoration: underline;
+        }
     </style>
 </head>
 <body>
@@ -60,7 +68,7 @@
         <form method="POST" action="/register">
             <label>
                 Adresse e-mail
-                <input type="email" name="email" required autocomplete="email" autofocus>
+                <input type="email" name="email" value="{{ email | default('', true) }}" required autocomplete="email" autofocus>
             </label>
             <label>
                 Mot de passe
@@ -71,11 +79,16 @@
                 Confirmer le mot de passe
                 <input type="password" name="password_confirm" required autocomplete="new-password" minlength="8">
             </label>
+            <label class="auth-cgu">
+                <input type="checkbox" name="accept_cgu" value="1" required>
+                <span>En créant un compte, j'accepte les <a href="/cgu" target="_blank" rel="noopener">CGU</a> et la <a href="/confidentialite" target="_blank" rel="noopener">politique de confidentialité</a>, et je reconnais que cet outil ne fournit aucun conseil en investissement.</span>
+            </label>
             <button type="submit" class="bouton">Créer le compte</button>
         </form>
     </div>
 
     <p class="auth-lien">Déjà inscrit ? <a href="/login">Se connecter</a></p>
 </div>
+{% include "_footer.html" %}
 </body>
 </html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ titre_page }} — Terminal quantitatif</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="/static/theme.js"></script>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="legal-body">
+    <header class="legal-topbar">
+        <div class="legal-topbar-in">
+            <div class="legal-marque-bloc">
+                <a href="/" class="legal-marque">Terminal quantitatif</a>
+                <span class="legal-sous-marque">Documentation légale &amp; conformité</span>
+            </div>
+            <div class="legal-topbar-actions">
+                <button id="themeToggleBtn" class="theme-btn" type="button" aria-label="Changer de thème">
+                    <i class="fa-solid fa-moon" id="themeIcon"></i><span id="themeText">Sombre</span>
+                </button>
+                <a href="/" class="theme-btn legal-retour-btn">
+                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Retour à l'application</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="legal-main">
+        <nav class="legal-onglets" aria-label="Navigation des pages légales">
+            <a href="/mentions-legales" class="legal-onglet {% if active_page == 'mentions' %}actif{% endif %}">Mentions légales</a>
+            <a href="/cgu" class="legal-onglet {% if active_page == 'cgu' %}actif{% endif %}">CGU &amp; Avertissement financier</a>
+            <a href="/confidentialite" class="legal-onglet {% if active_page == 'confidentialite' %}actif{% endif %}">Confidentialité RGPD &amp; Cookies</a>
+        </nav>
+
+        <article class="legal-article">
+            <header class="legal-entete">
+                <h1>{{ titre_page }}</h1>
+                <p class="legal-meta">Dernière mise à jour : {{ editeur.date_maj }} · Service gratuit d'analyse quantitative</p>
+            </header>
+
+            {% block legal_content %}{% endblock %}
+        </article>
+    </main>
+
+    {% include "_footer.html" %}
+</body>
+</html>

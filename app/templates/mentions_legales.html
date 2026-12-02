@@ -1,0 +1,71 @@
+{% extends "legal_base.html" %}
+{# Emplacements configurables via app/api/legal_routes.py ou variables d'environnement LEGAL_EDITEUR_* #}
+{% set editeur_nom = editeur.nom | default('[Nom Prénom]', true) %}
+{% set editeur_adresse = editeur.adresse | default('[Adresse professionnelle / domiciliation]', true) %}
+{% set editeur_siret = editeur.siret | default('[Numéro SIRET — en cours d\'immatriculation si non renseigné]', true) %}
+{% set editeur_email = editeur.email | default('[E-mail de contact]', true) %}
+{% set editeur_directeur = editeur.directeur | default('[Nom Prénom — Directeur de la publication]', true) %}
+
+{% block legal_content %}
+<p class="legal-intro">
+    Conformément aux dispositions des articles 6-III et 19 de la loi n° 2004-575 du 21 juin 2004 pour la Confiance dans l'Économie Numérique (LCEN), les utilisateurs du site <strong>Terminal Quantitatif</strong> sont informés de l'identité des différents intervenants dans le cadre de sa réalisation et de son suivi.
+</p>
+
+<section class="legal-section">
+    <h2>1. Éditeur du site</h2>
+    <div class="legal-card">
+        <dl class="legal-dl">
+            <div>
+                <dt>Éditeur</dt>
+                <dd>{{ editeur_nom }}</dd>
+            </div>
+            <div>
+                <dt>Adresse</dt>
+                <dd>{{ editeur_adresse }}</dd>
+            </div>
+            <div>
+                <dt>Immatriculation (SIRET)</dt>
+                <dd>{{ editeur_siret }}</dd>
+            </div>
+            <div>
+                <dt>E-mail de contact</dt>
+                <dd>{{ editeur_email }}</dd>
+            </div>
+            <div>
+                <dt>Directeur de la publication</dt>
+                <dd>{{ editeur_directeur }}</dd>
+            </div>
+        </dl>
+    </div>
+</section>
+
+<section class="legal-section">
+    <h2>2. Hébergement</h2>
+    <div class="legal-card">
+        <dl class="legal-dl">
+            <div>
+                <dt>Hébergeur</dt>
+                <dd><strong>Google Ireland Limited</strong></dd>
+            </div>
+            <div>
+                <dt>Adresse de l'hébergeur</dt>
+                <dd>Gordon House, Barrow Street, Dublin 4, Irlande</dd>
+            </div>
+            <div>
+                <dt>Infrastructure &amp; localisation</dt>
+                <dd>Google Cloud Run — région <code>europe-west9</code> (Paris, France)</dd>
+            </div>
+        </dl>
+    </div>
+</section>
+
+<section class="legal-section">
+    <h2>3. Propriété intellectuelle</h2>
+    <p>
+        L'ensemble des éléments composant le <strong>Terminal Quantitatif</strong> — notamment le code source, l'architecture logicielle, l'interface graphique, les textes, les schémas méthodologiques, les formules de scoring multifactoriel, les modèles d'actualisation des flux de trésorerie (DCF) et l'organisation des données — est protégé par les dispositions du Code de la propriété intellectuelle et les conventions internationales applicables.
+    </p>
+    <p>
+        Toute reproduction, représentation, extraction systématique, adaptation, diffusion ou exploitation commerciale, totale ou partielle, sans autorisation écrite préalable de l'éditeur est strictement interdite. Les marques, indices boursiers et dénominations de sociétés cotées cités demeurent la propriété exclusive de leurs titulaires respectifs.
+    </p>
+</section>
+{% endblock %}
