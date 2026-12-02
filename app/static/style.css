@@ -2631,7 +2631,7 @@ body.legal-body {
   line-height: 1.42;
   color: var(--encre);
 }
-/* ---------- Tableau fluide (18 colonnes permanentes) & espacement des flèches de tri ---------- */
+/* ---------- Tableau propre : 18 colonnes sur 1 ligne, flèches centrées & chiffres alignés ---------- */
 .tableau {
   overflow-x: auto;
   max-width: 100%;
@@ -2639,46 +2639,68 @@ body.legal-body {
 
 #tbl {
   width: 100% !important;
-  font-size: clamp(0.67rem, 0.76vw, 0.83rem);
+  border-collapse: collapse;
+  font-size: clamp(0.67rem, 0.74vw, 0.81rem);
 }
 
-#tbl thead th,
-#tbl tbody td {
-  padding: 6px clamp(3px, 0.42vw, 7px);
-}
-
-/* Permet aux en-têtes longs (Valeur estimée, Croiss. CA 3 ans, Momentum 12-1...) de passer sur 2 lignes */
+/* En-têtes strictement sur 1 seule ligne et alignés au milieu */
 #tbl thead th {
-  white-space: normal;
-  line-height: 1.15;
-  vertical-align: bottom;
+  white-space: nowrap !important;
+  vertical-align: middle !important;
+  height: 34px;
+  padding: 6px clamp(4px, 0.4vw, 7px);
+  font-weight: 600;
+  border-bottom: 1px solid var(--trait);
 }
 
-#tbl tbody td {
-  white-space: nowrap;
-}
-
-/* Réserve la place des flèches ▲▼ à droite sans chevaucher Score, Cours ou PER */
+/* Espace réservé à droite uniquement sur les colonnes triables */
 #tbl thead th.sorting,
 #tbl thead th.sorting_asc,
 #tbl thead th.sorting_desc {
-  padding-right: 16px;
+  padding-right: 16px !important;
 }
 
+/* Recentrage vertical exact des flèches ▲▼ (annule le bottom: 50% de DataTables) */
 #tbl thead th.sorting::before,
 #tbl thead th.sorting::after,
 #tbl thead th.sorting_asc::before,
 #tbl thead th.sorting_asc::after,
 #tbl thead th.sorting_desc::before,
 #tbl thead th.sorting_desc::after {
-  right: 3px;
-  font-size: 0.62em;
+  bottom: auto !important;
+  top: 50% !important;
+  right: 4px !important;
+  font-size: 7px !important;
+  line-height: 1 !important;
 }
 
-/* Évite que les noms longs (ex. INTERNATIONAL CONSOLIDATED...) étirent le tableau */
+#tbl thead th.sorting::before,
+#tbl thead th.sorting_asc::before,
+#tbl thead th.sorting_desc::before {
+  transform: translateY(-110%);
+}
+
+#tbl thead th.sorting::after,
+#tbl thead th.sorting_asc::after,
+#tbl thead th.sorting_desc::after {
+  transform: translateY(15%);
+}
+
+/* Cellules propres, alignées et tabulaires */
+#tbl tbody td {
+  white-space: nowrap;
+  vertical-align: middle;
+  padding: 6px clamp(4px, 0.4vw, 7px);
+}
+
+#tbl tbody td.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Colonne Titre maîtrisée avec ellipse propre */
 #tbl .col-titre,
 #tbl .titre {
-  max-width: clamp(105px, 11vw, 165px);
+  max-width: clamp(110px, 11.5vw, 170px);
 }
 
 #tbl .titre strong,
@@ -2689,7 +2711,20 @@ body.legal-body {
   white-space: nowrap;
 }
 
-#tbl .signal {
-  font-size: 0.88em;
+#tbl .titre span {
+  font-size: 0.84em;
+}
+
+/* Badges compacts */
+#tbl .score {
+  display: inline-block;
+  min-width: 26px;
+  text-align: center;
   padding: 2px 5px;
+}
+
+#tbl .signal {
+  display: inline-block;
+  font-size: 0.85em;
+  padding: 2px 6px;
 }
