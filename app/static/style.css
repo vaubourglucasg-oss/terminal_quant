@@ -2571,3 +2571,63 @@ body.legal-body {
   opacity: 0.45;
   cursor: not-allowed;
 }
+/* ---------- Diagnostic chiffré contextuel dans la bulle d'aide (?) ---------- */
+.glossaire-diag {
+  margin: 0 0 9px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--surface-alt);
+  border: 1px solid var(--trait);
+  border-left: 3px solid var(--marine);
+}
+.glossaire-diag.diag-pos {
+  background: var(--vert-pale);
+  border-left-color: var(--vert);
+}
+.glossaire-diag.diag-neg {
+  background: var(--rouge-pale);
+  border-left-color: var(--rouge);
+}
+.glossaire-diag.diag-amb {
+  background: var(--ambre-pale);
+  border-left-color: var(--ambre);
+}
+.glossaire-diag-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 0.78rem;
+}
+.glossaire-diag-ticker {
+  font-weight: 600;
+  color: var(--encre);
+}
+.glossaire-diag-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--encre);
+  border: 1px solid var(--trait);
+}
+.glossaire-diag.diag-pos .glossaire-diag-badge {
+  color: var(--vert);
+  border-color: var(--vert);
+}
+.glossaire-diag.diag-neg .glossaire-diag-badge {
+  color: var(--rouge);
+  border-color: var(--rouge);
+}
+.glossaire-diag.diag-amb .glossaire-diag-badge {
+  color: var(--ambre);
+  border-color: var(--ambre);
+}
+.glossaire-diag-txt {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.42;
+  color: var(--encre);
+}

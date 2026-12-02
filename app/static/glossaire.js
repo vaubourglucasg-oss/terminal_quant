@@ -7,6 +7,29 @@ window.GLOSSAIRE_FINANCIER = {
     lecture: '≥ 75 = parmi les 25 % meilleurs dossiers de l\'indice ; 40 à 74 = profil médian ; ≤ 30 = profil fragile ou surévalué.',
     wiki: null
   },
+
+  score_lt: {
+    titre: 'Score Long Terme (2–5 ans)',
+    categorie: 'Notation',
+    definition: 'Rang percentile (0 à 100) évaluant la valeur intrinsèque et la résilience sur un cycle complet : qualité économique (ROIC − WACC, Piotroski, marge opérationnelle), valorisation (marge de sécurité DCF, FCF yield, médianes 5 ans), croissance durable sur 3 ans et solidité du bilan (Altman Z, dette nette/EBITDA). Les fluctuations techniques court terme sont neutralisées.',
+    lecture: '≥ 75 = fondamentaux et valorisation dans le top quartile de l\'indice ; 40 à 74 = dossier équilibré ; ≤ 30 = valorisation tendue ou fondamentaux fragiles.',
+    wiki: null
+  },
+  score_ct: {
+    titre: 'Score Court Terme (1–6 mois)',
+    categorie: 'Notation',
+    definition: 'Rang percentile (0 à 100) mesurant la dynamique de flux et le timing technique : momentum 12-1, position par rapport aux moyennes mobiles 200 et 50 jours, proximité du plus haut 52 semaines, RSI (14j) traité de façon non linéaire (pénalisant la surchauffe > 75 et la chute libre < 30), et qualité du couple rendement/volatilité (Sortino, Sharpe).',
+    lecture: '≥ 75 = tendance acheteuse saine et flux porteurs ; 40 à 74 = dynamique neutre ; ≤ 30 = pression vendeuse ou surchauffe technique à court terme.',
+    wiki: null
+  },
+  profil_lt_ct: {
+    titre: 'Lecture croisée Long Terme / Court Terme',
+    categorie: 'Notation',
+    definition: 'Croise le score fondamental Long Terme et le score tactique Court Terme afin de distinguer la qualité intrinsèque du timing de marché.',
+    lecture: 'Leader aligné (LT ≥ 75 & CT ≥ 75) = qualité + tendance ; Qualité en attente (LT ≥ 75 & CT ≤ 35) = bon dossier mais tendance baissière ; Trade tactique (LT ≤ 40 & CT ≥ 75) = dynamique courte malgré une valorisation élevée ; À éviter (LT ≤ 40 & CT ≤ 40).',
+    wiki: null
+  },
+  
   profil: {
     titre: 'Profil 5 piliers',
     categorie: 'Notation',

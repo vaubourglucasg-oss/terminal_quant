@@ -135,10 +135,11 @@ $(function () {
       }
     }).catch(() => {});
 
-  function aideTerme(cle) {
+  function aideTerme(cle, ticker) {
     if (!cle || !(window.GLOSSAIRE_FINANCIER && window.GLOSSAIRE_FINANCIER[cle])) return '';
     const g = window.GLOSSAIRE_FINANCIER[cle];
-    return `<button type="button" class="aide-terme" data-terme="${esc(cle)}" title="Voir l'explication : ${esc(g.titre)}" aria-label="Explication ${esc(g.titre)}">?</button>`;
+    const tkAttr = ticker ? ` data-ticker="${esc(ticker)}"` : '';
+    return `<button type="button" class="aide-terme" data-terme="${esc(cle)}"${tkAttr} title="Voir l'explication : ${esc(g.titre)}" aria-label="Explication ${esc(g.titre)}">?</button>`;
   }
 
   function colNum(champ, titre, aide, d, suf, classeFn) {
@@ -153,8 +154,8 @@ $(function () {
     };
   }
 
-  const dl = (label, valeur, aide, cleGlossaire) =>
-    `<div><dt title="${esc(aide || '')}">${label}${aideTerme(cleGlossaire)}</dt><dd>${valeur}</dd></div>`;
+  const dl = (label, valeur, aide, cleGlossaire, ticker) =>
+    `<div><dt title="${esc(aide || '')}">${label}${aideTerme(cleGlossaire, ticker)}</dt><dd>${valeur}</dd></div>`;
 
   const COLONNES = [
     { data: null, orderable: false, className: 't-g', title: '', width: '58px',
@@ -215,6 +216,24 @@ $(function () {
         if (vide(v)) return termine ? ND : '<span class="nd">…</span>';
         return `<span class="score ${v >= 75 ? 'haut' : (v <= 30 ? 'bas' : 'moy')}">${v}</span>`;
       } },
+
+    { data: 'score_lt', defaultContent: '', className: 'num',
+      title: '<span title="Score Long Terme (0-100, horizon 2 à 5 ans) : qualité (ROIC-WACC, Piotroski), valorisation DCF/5 ans, croissance 3 ans et solidité du bilan.">Score LT</span>',
+      render: (v, type) => {
+        if (type === 'export') return vide(v) ? '' : v;
+        if (type !== 'display') return vide(v) ? -1 : v;
+        if (vide(v)) return termine ? ND : '<span class="nd">…</span>';
+        return `<span class="score ${v >= 75 ? 'haut' : (v <= 30 ? 'bas' : 'moy')}">${v}</span>`;
+      } },
+    { data: 'score_ct', defaultContent: '', className: 'num',
+      title: '<span title="Score Court Terme (0-100, horizon 1 à 6 mois) : momentum 12-1, MM200, RSI non linéaire et couple rendement/volatilité.">Score CT</span>',
+      render: (v, type) => {
+        if (type === 'export') return vide(v) ? '' : v;
+        if (type !== 'display') return vide(v) ? -1 : v;
+        if (vide(v)) return termine ? ND : '<span class="nd">…</span>';
+        return `<span class="score ${v >= 75 ? 'haut' : (v <= 30 ? 'bas' : 'moy')}">${v}</span>`;
+      } },
+
     { data: null, orderable: false, className: 'num',
       title: '<span title="Profil du titre. De gauche à droite : Valorisation, Qualité, Croissance, Risque (haut = plus sûr), Momentum. Chaque barre est un percentile.">Profil</span>',
       render: (d, type, r) => {
@@ -269,14 +288,14 @@ $(function () {
   ];
 
   const COLONNES_LIBELLES = [
-    'Actions', 'Titre', 'Secteur', 'Cours', 'Score', 'Profil', 'Signal',
+    'Actions', 'Titre', 'Secteur', 'Cours', 'Score', 'Score LT', 'Score CT', 'Profil', 'Signal',
     'Marge séc.', 'Valeur estimée', 'ROIC − WACC', 'FCF yield', 'PER',
     'Croiss. CA 3 ans', 'Volatilité', 'Momentum 12-1', 'Mise à jour'
   ];
-  const COLONNES_SECONDAIRES = [2, 10, 12, 13, 14, 15];
+  const COLONNES_SECONDAIRES = [2, 12, 14, 15, 16, 17];
   let colonnesManuelles = false;
 
-  const COLS_EXPORT = [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+  const COLS_EXPORT = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 
   const table = $('#tbl').DataTable({
     data: [], columns: COLONNES, pageLength: 100, order: [[4, 'desc']], autoWidth: false, deferRender: true, dom: 'Bfrtip',
@@ -683,6 +702,7 @@ $(function () {
 
   /* ---------- Détail dépliable d'une action ---------- */
   function detailHtml(r) {
+    const tk = r.ticker;
     const alertes = [].concat(r.alertes || [], r.alertes_score || []);
     const fourch = (!vide(r.valo_bear) && !vide(r.valo_bull)) ? ` <small>(${fmt(r.valo_bear, 2)} – ${fmt(r.valo_bull, 2)})</small>` : '';
     const pot = vide(r.pot_graham) ? ND : `<span class="${classeSigne(r.pot_graham)}">${fmt(r.pot_graham, 0, ' %')}</span>`;
@@ -691,6 +711,11 @@ $(function () {
     const beta = vide(r.beta) ? ND : `${fmt(r.beta, 2)} <small>${r.beta_local ? 'indice local' : 'Yahoo'}</small>`;
     const gImp = (!vide(r.g_implicite) && !vide(r.g_retenue))
       ? `<span class="${r.g_implicite > r.g_retenue + 5 ? 'neg' : ''}">${fmt(r.g_implicite, 1, ' %')}</span> <small>vs ${fmt(r.g_retenue, 1, ' %')} retenue</small>` : ND;
+
+    const profilLtCt = r.profil_lt_ct || '—';
+    const clsProfilLtCt = profilLtCt === 'Leader aligné' ? 'pos'
+      : (profilLtCt === 'À éviter' ? 'neg'
+        : (profilLtCt === 'Qualité en attente' ? 'amb' : ''));
 
     const fmtHistMult = (actuel, med, minV, maxV, ecart, d = 1, suf = '') => {
       if (vide(med)) return ND;
@@ -724,51 +749,54 @@ $(function () {
     return `<div class="detail">
       <div class="detail-grille">
         <section><h4>Valorisation</h4><dl>
-          ${dl('Valeur estimée' + (r.methode_valo ? ' (' + esc(r.methode_valo) + ')' : ''), vide(r.valo_base) ? ND : fmt(r.valo_base, 2) + fourch, 'Scénario central', 'valo_base')}
-          ${dl('Marge de sécurité', fmt(r.marge_secu, 1, ' %'), 'Décote par rapport à la valeur estimée', 'marge_secu')}
-          ${dl('Croissance que le cours suppose', gImp, 'DCF inversé', 'g_implicite')}
-          ${dl('Poids de la valeur terminale', fmt(r.part_vt, 0, ' %'), '', 'part_vt')}
-          ${dl('Nombre de Graham (potentiel)', pot, '', 'graham')}
-          ${dl('PER', fmt(r.per, 1), '', 'per')}${dl('EV / EBITDA', fmt(r.ev_ebitda, 1), '', 'ev_ebitda')}
-          ${dl('Rendement des bénéfices', fmt(r.earn_yield, 1, ' %'), '', 'earn_yield')}${dl('FCF yield', fmt(r.fcf_yield, 1, ' %'), '', 'fcf_yield')}
-          ${dl('Rendement du dividende', fmt(r.div_yield, 2, ' %'), '', 'div_yield')}
+          ${dl('Valeur estimée' + (r.methode_valo ? ' (' + esc(r.methode_valo) + ')' : ''), vide(r.valo_base) ? ND : fmt(r.valo_base, 2) + fourch, 'Scénario central', 'valo_base', tk)}
+          ${dl('Marge de sécurité', fmt(r.marge_secu, 1, ' %'), 'Décote par rapport à la valeur estimée', 'marge_secu', tk)}
+          ${dl('Croissance que le cours suppose', gImp, 'DCF inversé', 'g_implicite', tk)}
+          ${dl('Poids de la valeur terminale', fmt(r.part_vt, 0, ' %'), '', 'part_vt', tk)}
+          ${dl('Nombre de Graham (potentiel)', pot, '', 'graham', tk)}
+          ${dl('PER', fmt(r.per, 1), '', 'per', tk)}${dl('EV / EBITDA', fmt(r.ev_ebitda, 1), '', 'ev_ebitda', tk)}
+          ${dl('Rendement des bénéfices', fmt(r.earn_yield, 1, ' %'), '', 'earn_yield', tk)}${dl('FCF yield', fmt(r.fcf_yield, 1, ' %'), '', 'fcf_yield', tk)}
+          ${dl('Rendement du dividende', fmt(r.div_yield, 2, ' %'), '', 'div_yield', tk)}
         </dl></section>
         <section><h4>Rentabilité</h4><dl>
-          ${dl('ROIC', fmt(r.roic, 1, ' %'), '', 'roic')}
-          ${dl('WACC', fmt(r.wacc, 1, ' %'), '', 'wacc')}${dl('Coût des fonds propres', fmt(r.ke, 1, ' %'), '', 'ke')}
-          ${dl('ROIC − WACC', `<span class="${classeSigne(r.spread)}">${fmt(r.spread, 1, ' pts')}</span>`, '', 'spread')}
-          ${dl('Marge opérationnelle', fmt(r.marge_op, 1, ' %'), '', 'marge_op')}${dl('ROE', fmt(r.roe, 1, ' %'), '', 'roe')}${dl('ROA', fmt(r.roa, 1, ' %'), '', 'roa')}
+          ${dl('ROIC', fmt(r.roic, 1, ' %'), '', 'roic', tk)}
+          ${dl('WACC', fmt(r.wacc, 1, ' %'), '', 'wacc', tk)}${dl('Coût des fonds propres', fmt(r.ke, 1, ' %'), '', 'ke', tk)}
+          ${dl('ROIC − WACC', `<span class="${classeSigne(r.spread)}">${fmt(r.spread, 1, ' pts')}</span>`, '', 'spread', tk)}
+          ${dl('Marge opérationnelle', fmt(r.marge_op, 1, ' %'), '', 'marge_op', tk)}${dl('ROE', fmt(r.roe, 1, ' %'), '', 'roe', tk)}${dl('ROA', fmt(r.roa, 1, ' %'), '', 'roa', tk)}
         </dl></section>
         <section><h4>Solidité et croissance</h4><dl>
-          ${dl('Dette nette / EBITDA', fmt(r.nd_ebitda, 1, ' x'), '', 'nd_ebitda')}
-          ${dl('Dette / fonds propres', fmt(r.de, 0, ' %'), '', 'de')}
-          ${dl('Altman Z', vide(r.altman) ? ND : fmt(r.altman, 2) + zone, '', 'altman')}
-          ${dl('Piotroski', pio, '', 'piotroski')}
-          ${dl('Croissance CA (3 ans)', fmt(r.cagr_ca, 1, ' %'), '', 'cagr_ca')}${dl('Croissance FCF (3 ans)', fmt(r.cagr_fcf, 1, ' %'), '', 'cagr_fcf')}
+          ${dl('Dette nette / EBITDA', fmt(r.nd_ebitda, 1, ' x'), '', 'nd_ebitda', tk)}
+          ${dl('Dette / fonds propres', fmt(r.de, 0, ' %'), '', 'de', tk)}
+          ${dl('Altman Z', vide(r.altman) ? ND : fmt(r.altman, 2) + zone, '', 'altman', tk)}
+          ${dl('Piotroski', pio, '', 'piotroski', tk)}
+          ${dl('Croissance CA (3 ans)', fmt(r.cagr_ca, 1, ' %'), '', 'cagr_ca', tk)}${dl('Croissance FCF (3 ans)', fmt(r.cagr_fcf, 1, ' %'), '', 'cagr_fcf', tk)}
         </dl></section>
         <section><h4>Risque et tendance</h4><dl>
-          ${dl('Volatilité (1 an)', fmt(r.vol, 1, ' %'), '', 'vol')}${dl('Baisse maximale (1 an)', fmt(r.mdd, 1, ' %'), '', 'mdd')}
-          ${dl('Rendement (1 an)', fmt(r.rdt_1a, 1, ' %'))}${dl('Sharpe / Sortino', `${fmt(r.sharpe, 2)} / ${fmt(r.sortino, 2)}`, '', 'sharpe')}
-          ${dl('Bêta', beta, '', 'beta')}
-          ${dl('Momentum 12-1', fmt(r.mom_12_1, 1, ' %'), '', 'mom_12_1')}
-          ${dl('Écart à la MM200', fmt(r.dist_ma200, 1, ' %'), '', 'dist_ma200')}${dl('Écart au plus haut 52 sem.', fmt(r.dist_52w, 1, ' %'), '', 'dist_52w')}
-          ${dl('RSI (14)', fmt(r.rsi, 0), '', 'rsi')}
+          ${dl('Volatilité (1 an)', fmt(r.vol, 1, ' %'), '', 'vol', tk)}${dl('Baisse maximale (1 an)', fmt(r.mdd, 1, ' %'), '', 'mdd', tk)}
+          ${dl('Rendement (1 an)', fmt(r.rdt_1a, 1, ' %'))}${dl('Sharpe / Sortino', `${fmt(r.sharpe, 2)} / ${fmt(r.sortino, 2)}`, '', 'sharpe', tk)}
+          ${dl('Bêta', beta, '', 'beta', tk)}
+          ${dl('Momentum 12-1', fmt(r.mom_12_1, 1, ' %'), '', 'mom_12_1', tk)}
+          ${dl('Écart à la MM200', fmt(r.dist_ma200, 1, ' %'), '', 'dist_ma200', tk)}${dl('Écart au plus haut 52 sem.', fmt(r.dist_52w, 1, ' %'), '', 'dist_52w', tk)}
+          ${dl('RSI (14)', fmt(r.rsi, 0), '', 'rsi', tk)}
         </dl></section>
         <section><h4>Notation</h4><dl>
-          ${dl('Score composite', vide(r.score) ? ND : `${r.score}/100`, '', 'score')}
-          ${dl('Signal relatif', esc(r.signal || '—'), '', 'signal')}
-          ${dl('Valorisation / Qualité', `${fmt(r.valo, 0)} / ${fmt(r.qual, 0)}`, '', 'profil')}${dl('Croissance / Risque', `${fmt(r.crois, 0)} / ${fmt(r.risq, 0)}`, '', 'profil')}
-          ${dl('Momentum', fmt(r.mom, 0), '', 'profil')}${dl('Données disponibles', fmt(r.couverture, 0, ' %'))}
+          ${dl('Score composite', vide(r.score) ? ND : `${r.score}/100`, '', 'score', tk)}
+          ${dl('Score Long Terme (2–5 ans)', vide(r.score_lt) ? ND : `${r.score_lt}/100`, '', 'score_lt', tk)}
+          ${dl('Score Court Terme (1–6 mois)', vide(r.score_ct) ? ND : `${r.score_ct}/100`, '', 'score_ct', tk)}
+          ${dl('Lecture croisée LT / CT', `<span class="${clsProfilLtCt}">${esc(profilLtCt)}</span>`, '', 'profil_lt_ct', tk)}
+          ${dl('Signal relatif', esc(r.signal || '—'), '', 'signal', tk)}
+          ${dl('Valorisation / Qualité', `${fmt(r.valo, 0)} / ${fmt(r.qual, 0)}`, '', 'profil', tk)}${dl('Croissance / Risque', `${fmt(r.crois, 0)} / ${fmt(r.risq, 0)}`, '', 'profil', tk)}
+          ${dl('Momentum', fmt(r.mom, 0), '', 'profil', tk)}${dl('Données disponibles', fmt(r.couverture, 0, ' %'))}
           ${r.macro ? dl('Contexte macro', esc(r.macro)) : ''}
         </dl></section>
         <section><h4>${titreHist}</h4><dl>
-          ${dl('Canal de cours (5 ans)', canal5a, 'Position entre plus bas et plus haut 5 ans', 'pos_cours_5a')}
-          ${dl('PER vs médiane 5 ans', fmtHistMult(r.per, r.per_med_5a, r.per_min_5a, r.per_max_5a, r.per_ecart_5a, 1), 'PER actuel comparé à sa médiane 5 ans', 'hist_per_5a')}
-          ${dl('P/B vs médiane 5 ans', fmtHistMult(r.pb_actuel, r.pb_med_5a, r.pb_min_5a, r.pb_max_5a, r.pb_ecart_5a, 2, 'x'), 'Price-to-Book comparé à sa médiane 5 ans', 'hist_pb_5a')}
-          ${dl('P/S vs médiane 5 ans', fmtHistMult(r.ps_actuel, r.ps_med_5a, r.ps_min_5a, r.ps_max_5a, r.ps_ecart_5a, 2, 'x'), 'Price-to-Sales comparé à sa médiane 5 ans', 'hist_ps_5a')}
-          ${dl('Dividende vs médiane 5 ans', divHist5a, 'Rendement actuel comparé à sa médiane 5 ans', 'hist_div_5a')}
-          ${dl('Prochains résultats', resDateTxt, 'Date confirmée ou estimée de publication des comptes', 'prochains_resultats')}
-          ${dl('Prochain dividende', divDateTxt, 'Date de détachement du prochain dividende', 'prochain_dividende')}
+          ${dl('Canal de cours (5 ans)', canal5a, 'Position entre plus bas et plus haut 5 ans', 'pos_cours_5a', tk)}
+          ${dl('PER vs médiane 5 ans', fmtHistMult(r.per, r.per_med_5a, r.per_min_5a, r.per_max_5a, r.per_ecart_5a, 1), 'PER actuel comparé à sa médiane 5 ans', 'hist_per_5a', tk)}
+          ${dl('P/B vs médiane 5 ans', fmtHistMult(r.pb_actuel, r.pb_med_5a, r.pb_min_5a, r.pb_max_5a, r.pb_ecart_5a, 2, 'x'), 'Price-to-Book comparé à sa médiane 5 ans', 'hist_pb_5a', tk)}
+          ${dl('P/S vs médiane 5 ans', fmtHistMult(r.ps_actuel, r.ps_med_5a, r.ps_min_5a, r.ps_max_5a, r.ps_ecart_5a, 2, 'x'), 'Price-to-Sales comparé à sa médiane 5 ans', 'hist_ps_5a', tk)}
+          ${dl('Dividende vs médiane 5 ans', divHist5a, 'Rendement actuel comparé à sa médiane 5 ans', 'hist_div_5a', tk)}
+          ${dl('Prochains résultats', resDateTxt, 'Date confirmée ou estimée de publication des comptes', 'prochains_resultats', tk)}
+          ${dl('Prochain dividende', divDateTxt, 'Date de détachement du prochain dividende', 'prochain_dividende', tk)}
         </dl></section>
       </div>
       ${alertes.length ? '<ul class="alertes">' + alertes.map(a => `<li>${esc(a)}</li>`).join('') + '</ul>' : ''}
@@ -1312,21 +1340,254 @@ $(function () {
   chargerCalendrierSuivis();
 
   // ---------- Glossaire pédagogique : cartes contextuelles & modale Guide ----------
+  // ---------- Glossaire pédagogique : cartes contextuelles & modale Guide ----------
+  function evaluerIndicateurPourTitre(cle, r) {
+    if (!r) return null;
+    const n = (v, d = 2, suf = '') => Number(v).toFixed(d).replace('.', ',') + suf;
+
+    switch (cle) {
+      case 'altman': {
+        if (vide(r.altman)) return { niveau: 'neu', badge: 'Non applicable', texte: 'Non calculé pour les banques, assurances ou foncières (structure de bilan spécifique).' };
+        const v = Number(r.altman);
+        if (v > 2.99) return { niveau: 'pos', badge: 'Zone saine', texte: `Valeur actuelle : ${n(v, 2)} — Bien au-dessus du seuil de 2,99 : le bilan est solide et le risque de défaillance financière est très faible.` };
+        if (v >= 1.81) return { niveau: 'amb', badge: 'Zone grise', texte: `Valeur actuelle : ${n(v, 2)} — Situé entre 1,81 et 2,99 : situation intermédiaire appelant une vigilance sur la dette et les marges.` };
+        return { niveau: 'neg', badge: 'Zone de détresse', texte: `Valeur actuelle : ${n(v, 2)} — Inférieur au seuil critique de 1,81 : tension élevée sur la solvabilité et le fonds de roulement.` };
+      }
+      case 'piotroski': {
+        if (vide(r.piotroski) || !r.piotroski_n) return null;
+        const p = Number(r.piotroski), pn = Number(r.piotroski_n);
+        if (p >= 7) return { niveau: 'pos', badge: 'Fondamentaux solides', texte: `Score actuel : ${p}/${pn} — Situé entre 7 et 9 : nette amélioration de la rentabilité, du désendettement et de l'efficacité opérationnelle.` };
+        if (p >= 4) return { niveau: 'neu', badge: 'Intermédiaire', texte: `Score actuel : ${p}/${pn} — Situé entre 4 et 6 : fondamentaux globalement stables sans signal extrême.` };
+        return { niveau: 'neg', badge: 'Dégradation', texte: `Score actuel : ${p}/${pn} — Inférieur ou égal à 3 : plusieurs critères de profitabilité ou de bilan se dégradent.` };
+      }
+      case 'roic': {
+        if (vide(r.roic)) return null;
+        const v = Number(r.roic);
+        const w = !vide(r.wacc) ? ` (vs WACC de ${n(r.wacc, 1, ' %')})` : '';
+        if (v >= 15) return { niveau: 'pos', badge: 'Très rentable', texte: `ROIC actuel : ${n(v, 1, ' %')}${w} — Supérieur à 15 % : excellente efficacité du capital investi, signe d'un avantage compétitif.` };
+        if (v >= 8) return { niveau: 'neu', badge: 'Satisfaisant', texte: `ROIC actuel : ${n(v, 1, ' %')}${w} — Compris entre 8 % et 15 % : rentabilité opérationnelle correcte.` };
+        return { niveau: 'neg', badge: 'Faible', texte: `ROIC actuel : ${n(v, 1, ' %')}${w} — Inférieur à 8 % : rentabilité limitée au regard des capitaux immobilisés.` };
+      }
+      case 'spread': {
+        if (vide(r.spread)) return null;
+        const v = Number(r.spread);
+        if (v >= 3) return { niveau: 'pos', badge: 'Création de valeur', texte: `ROIC − WACC : +${n(v, 1, ' pts')} — Supérieur à +3 pts : l'entreprise génère nettement plus que le coût de son capital.` };
+        if (v >= 0) return { niveau: 'neu', badge: 'Équilibre', texte: `ROIC − WACC : +${n(v, 1, ' pts')} — Entre 0 et +3 pts : la rentabilité couvre tout juste le coût du capital.` };
+        return { niveau: 'neg', badge: 'Destruction de valeur', texte: `ROIC − WACC : ${n(v, 1, ' pts')} — Négatif : la rentabilité opérationnelle est inférieure au rendement exigé par les apporteurs de capitaux.` };
+      }
+      case 'marge_secu': {
+        if (vide(r.marge_secu)) return null;
+        const v = Number(r.marge_secu);
+        if (v >= 20) return { niveau: 'pos', badge: 'Décote confortable', texte: `Marge de sécurité : +${n(v, 1, ' %')} — Supérieure à 20 % : le cours offre une décote significative sous la valeur intrinsèque estimée.` };
+        if (v >= 0) return { niveau: 'neu', badge: 'Proche équilibre', texte: `Marge de sécurité : +${n(v, 1, ' %')} — Comprise entre 0 % et 20 % : le titre cote légèrement sous son estimation centrale.` };
+        return { niveau: 'neg', badge: 'Prime / Surcote', texte: `Marge de sécurité : ${n(v, 1, ' %')} — Négative : le cours actuel dépasse la valeur intrinsèque estimée par le modèle.` };
+      }
+      case 'valo_base': {
+        if (vide(r.valo_base) || vide(r.prix)) return null;
+        const ecart = ((Number(r.valo_base) / Number(r.prix)) - 1) * 100;
+        const niv = ecart >= 15 ? 'pos' : (ecart < -5 ? 'neg' : 'neu');
+        return { niveau: niv, badge: ecart >= 0 ? 'Sous-évalué' : 'Surévalué', texte: `Valeur estimée : ${n(r.valo_base, 2)} ${r.devise || ''} face à un cours de ${n(r.prix, 2)} ${r.devise || ''} (${ecart >= 0 ? '+' : ''}${n(ecart, 1, ' %')}).` };
+      }
+      case 'g_implicite': {
+        if (vide(r.g_implicite) || vide(r.g_retenue)) return null;
+        const diff = Number(r.g_implicite) - Number(r.g_retenue);
+        if (diff > 5) return { niveau: 'neg', badge: 'Attentes exigeantes', texte: `Croissance implicite de ${n(r.g_implicite, 1, ' %')} contre ${n(r.g_retenue, 1, ' %')} retenue (+${n(diff, 1, ' pts')}) : le cours intègre un scénario optimiste.` };
+        if (diff < -2) return { niveau: 'pos', badge: 'Attentes prudentes', texte: `Croissance implicite de ${n(r.g_implicite, 1, ' %')} contre ${n(r.g_retenue, 1, ' %')} retenue : le marché anticipe moins que la trajectoire fondamentale.` };
+        return { niveau: 'neu', badge: 'Cohérent', texte: `Croissance implicite de ${n(r.g_implicite, 1, ' %')}, en ligne avec les ${n(r.g_retenue, 1, ' %')} retenus dans le modèle.` };
+      }
+      case 'part_vt': {
+        if (vide(r.part_vt)) return null;
+        const v = Number(r.part_vt);
+        if (v < 65) return { niveau: 'pos', badge: 'Bonne visibilité', texte: `Poids de la valeur terminale : ${n(v, 0, ' %')} — Inférieur à 65 % : l'essentiel de la valorisation repose sur les flux des 10 prochaines années.` };
+        if (v <= 75) return { niveau: 'neu', badge: 'Sensibilité modérée', texte: `Poids de la valeur terminale : ${n(v, 0, ' %')} — Compris entre 65 % et 75 % : équilibre standard entre flux proches et long terme.` };
+        return { niveau: 'amb', badge: 'Forte sensibilité', texte: `Poids de la valeur terminale : ${n(v, 0, ' %')} — Supérieur à 75 % : la valorisation dépend fortement du taux d'actualisation et de la croissance perpétuelle.` };
+      }
+      case 'graham': {
+        if (vide(r.graham) || vide(r.pot_graham)) return null;
+        const p = Number(r.pot_graham);
+        return {
+          niveau: p > 0 ? 'pos' : 'neu',
+          badge: p > 0 ? 'Sous le plafond Graham' : 'Au-dessus du repère',
+          texte: `Repère de Graham à ${n(r.graham, 2)} ${r.devise || ''} (${p >= 0 ? '+' : ''}${n(p, 0, ' %')} par rapport au cours actuel).`
+        };
+      }
+      case 'per': {
+        if (vide(r.per)) return null;
+        const v = Number(r.per);
+        const hist = !vide(r.per_med_5a) ? ` Sa médiane sur 5 ans est de ${n(r.per_med_5a, 1)}x.` : '';
+        if (v < 12) return { niveau: 'pos', badge: 'Multiple modéré', texte: `PER actuel : ${n(v, 1)}x — Inférieur à 12x : valorisation contenue (ou secteur cyclique).${hist}` };
+        if (v <= 24) return { niveau: 'neu', badge: 'Zone standard', texte: `PER actuel : ${n(v, 1)}x — Compris entre 12x et 24x : multiple cohérent avec la moyenne des marchés.${hist}` };
+        return { niveau: 'amb', badge: 'Multiple élevé', texte: `PER actuel : ${n(v, 1)}x — Supérieur à 24x : le marché paie une prime de croissance ou de qualité.${hist}` };
+      }
+      case 'ev_ebitda': {
+        if (vide(r.ev_ebitda)) return null;
+        const v = Number(r.ev_ebitda);
+        if (v < 8) return { niveau: 'pos', badge: 'Valorisation contenue', texte: `EV/EBITDA : ${n(v, 1)}x — Inférieur à 8x : multiple d'entreprise attractif.` };
+        if (v <= 14) return { niveau: 'neu', badge: 'Standard', texte: `EV/EBITDA : ${n(v, 1)}x — Compris entre 8x et 14x : niveau médian.` };
+        return { niveau: 'amb', badge: 'Prime de valorisation', texte: `EV/EBITDA : ${n(v, 1)}x — Supérieur à 14x : valorisation exigeante.` };
+      }
+      case 'fcf_yield': {
+        if (vide(r.fcf_yield)) return null;
+        const v = Number(r.fcf_yield);
+        if (v >= 5) return { niveau: 'pos', badge: 'Forte génération de cash', texte: `FCF Yield : ${n(v, 1, ' %')} — Supérieur à 5 % : excellente capacité à financer dividendes, rachats d'actions ou désendettement.` };
+        if (v >= 2) return { niveau: 'neu', badge: 'Correct', texte: `FCF Yield : ${n(v, 1, ' %')} — Compris entre 2 % et 5 % : génération de trésorerie libre satisfaisante.` };
+        return { niveau: 'neg', badge: 'Faible / Négatif', texte: `FCF Yield : ${n(v, 1, ' %')} — Inférieur à 2 % : faible conversion en cash libre à court terme.` };
+      }
+      case 'div_yield': {
+        if (vide(r.div_yield)) return null;
+        const v = Number(r.div_yield);
+        const couv = (!vide(r.fcf_yield) && v > 0) ? (r.fcf_yield >= v ? ' Bien couvert par le FCF yield.' : ' Attention : supérieur au FCF yield actuel.') : '';
+        if (v >= 2 && v <= 6.5) return { niveau: 'pos', badge: 'Rendement attractif', texte: `Dividende actuel : ${n(v, 2, ' %')} — Compris entre 2 % et 6,5 %.${couv}` };
+        if (v > 6.5) return { niveau: 'amb', badge: 'Rendement élevé', texte: `Dividende actuel : ${n(v, 2, ' %')} — Supérieur à 6,5 % : vérifier la pérennité du taux de distribution.${couv}` };
+        return { niveau: 'neu', badge: 'Faible ou nul', texte: `Dividende actuel : ${n(v, 2, ' %')} — L'entreprise privilégie le réinvestissement ou les rachats d'actions.` };
+      }
+      case 'marge_op': {
+        if (vide(r.marge_op)) return null;
+        const v = Number(r.marge_op);
+        if (v >= 18) return { niveau: 'pos', badge: 'Marge élevée', texte: `Marge opérationnelle : ${n(v, 1, ' %')} — Supérieure à 18 % : bon pouvoir de fixation des prix.` };
+        if (v >= 8) return { niveau: 'neu', badge: 'Marge standard', texte: `Marge opérationnelle : ${n(v, 1, ' %')} — Comprise entre 8 % et 18 %.` };
+        return { niveau: 'neg', badge: 'Marge étroite', texte: `Marge opérationnelle : ${n(v, 1, ' %')} — Inférieure à 8 % : sensibilité accrue aux variations de coûts.` };
+      }
+      case 'nd_ebitda': {
+        if (vide(r.nd_ebitda)) return null;
+        const v = Number(r.nd_ebitda);
+        if (v < 0) return { niveau: 'pos', badge: 'Trésorerie nette positive', texte: `Dette nette / EBITDA : ${n(v, 1, 'x')} — Négatif : la trésorerie dépasse la dette financière totale.` };
+        if (v <= 2.5) return { niveau: 'pos', badge: 'Endettement maîtrisé', texte: `Dette nette / EBITDA : ${n(v, 1, 'x')} — Inférieur à 2,5x : moins de 2,5 années d'EBITDA suffisent à rembourser la dette nette.` };
+        if (v <= 3.5) return { niveau: 'amb', badge: 'Levier modéré', texte: `Dette nette / EBITDA : ${n(v, 1, 'x')} — Entre 2,5x et 3,5x : endettement à surveiller si les taux restent élevés.` };
+        return { niveau: 'neg', badge: 'Levier élevé', texte: `Dette nette / EBITDA : ${n(v, 1, 'x')} — Supérieur à 3,5x : endettement lourd réduisant la flexibilité financière.` };
+      }
+      case 'de': {
+        if (vide(r.de)) return null;
+        const v = Number(r.de);
+        if (v < 60) return { niveau: 'pos', badge: 'Bilan conservateur', texte: `Dette / Fonds propres : ${n(v, 0, ' %')} — Inférieur à 60 % : faible recours à l'endettement.` };
+        if (v <= 150) return { niveau: 'neu', badge: 'Modéré', texte: `Dette / Fonds propres : ${n(v, 0, ' %')} — Compris entre 60 % et 150 %.` };
+        return { niveau: 'neg', badge: 'Fort levier', texte: `Dette / Fonds propres : ${n(v, 0, ' %')} — Supérieur à 150 % : la dette dépasse largement les capitaux propres.` };
+      }
+      case 'cagr_ca':
+      case 'cagr_fcf': {
+        const val = cle === 'cagr_ca' ? r.cagr_ca : r.cagr_fcf;
+        if (vide(val)) return null;
+        const v = Number(val);
+        const nom = cle === 'cagr_ca' ? 'du chiffre d\'affaires' : 'du Free Cash-Flow';
+        if (v >= 8) return { niveau: 'pos', badge: 'Croissance soutenue', texte: `TCAC 3 ans ${nom} : +${n(v, 1, ' %')}/an — Supérieur à 8 % : dynamique d'expansion solide.` };
+        if (v >= 0) return { niveau: 'neu', badge: 'Croissance modérée', texte: `TCAC 3 ans ${nom} : +${n(v, 1, ' %')}/an — Progression positive mais modérée.` };
+        return { niveau: 'neg', badge: 'Contraction', texte: `TCAC 3 ans ${nom} : ${n(v, 1, ' %')}/an — Négatif sur les trois derniers exercices.` };
+      }
+      case 'vol': {
+        if (vide(r.vol)) return null;
+        const v = Number(r.vol);
+        if (v < 22) return { niveau: 'pos', badge: 'Faible volatilité', texte: `Volatilité 1 an : ${n(v, 1, ' %')} — Inférieure à 22 % : évolution du cours relativement régulière.` };
+        if (v <= 36) return { niveau: 'neu', badge: 'Volatilité modérée', texte: `Volatilité 1 an : ${n(v, 1, ' %')} — Comprise entre 22 % et 36 % : amplitude normale pour une action.` };
+        return { niveau: 'amb', badge: 'Forte volatilité', texte: `Volatilité 1 an : ${n(v, 1, ' %')} — Supérieure à 36 % : fortes oscillations quotidiennes.` };
+      }
+      case 'mdd': {
+        if (vide(r.mdd)) return null;
+        const v = Number(r.mdd);
+        if (v > -15) return { niveau: 'pos', badge: 'Repli contenu', texte: `Max Drawdown 1 an : ${n(v, 1, ' %')} — Baisse maximale limitée à moins de 15 % sur 12 mois.` };
+        if (v >= -30) return { niveau: 'neu', badge: 'Correction modérée', texte: `Max Drawdown 1 an : ${n(v, 1, ' %')} — Recul intermédiaire entre -15 % et -30 %.` };
+        return { niveau: 'neg', badge: 'Baisse marquée', texte: `Max Drawdown 1 an : ${n(v, 1, ' %')} — Chute de plus de 30 % depuis le sommet annuel.` };
+      }
+      case 'sharpe': {
+        if (vide(r.sharpe)) return null;
+        const v = Number(r.sharpe);
+        const sort = !vide(r.sortino) ? ` (Sortino : ${n(r.sortino, 2)})` : '';
+        if (v >= 1.0) return { niveau: 'pos', badge: 'Bon couple rendement/risque', texte: `Ratio de Sharpe : ${n(v, 2)}${sort} — Supérieur à 1,0 : la performance rémunère bien la volatilité prise.` };
+        if (v >= 0) return { niveau: 'neu', badge: 'Modéré', texte: `Ratio de Sharpe : ${n(v, 2)}${sort} — Compris entre 0 et 1,0.` };
+        return { niveau: 'neg', badge: 'Sous-performance au risque', texte: `Ratio de Sharpe : ${n(v, 2)}${sort} — Négatif : performance inférieure au placement sans risque.` };
+      }
+      case 'beta': {
+        if (vide(r.beta)) return null;
+        const v = Number(r.beta);
+        if (v < 0.8) return { niveau: 'pos', badge: 'Profil défensif', texte: `Bêta : ${n(v, 2)} — Inférieur à 0,80 : amortit généralement les baisses de son indice.` };
+        if (v <= 1.25) return { niveau: 'neu', badge: 'Proche du marché', texte: `Bêta : ${n(v, 2)} — Compris entre 0,80 et 1,25 : sensibilité alignée sur l'indice.` };
+        return { niveau: 'amb', badge: 'Profil offensif', texte: `Bêta : ${n(v, 2)} — Supérieur à 1,25 : amplifie les mouvements haussiers comme baissiers.` };
+      }
+      case 'mom_12_1': {
+        if (vide(r.mom_12_1)) return null;
+        const v = Number(r.mom_12_1);
+        if (v >= 10) return { niveau: 'pos', badge: 'Dynamique porteuse', texte: `Momentum 12-1 : +${n(v, 1, ' %')} — Supérieur à +10 % : tendance haussière confirmée sur l'année écoulée.` };
+        if (v >= -10) return { niveau: 'neu', badge: 'Neutre', texte: `Momentum 12-1 : ${v >= 0 ? '+' : ''}${n(v, 1, ' %')} — Compris entre -10 % et +10 %.` };
+        return { niveau: 'neg', badge: 'Momentum négatif', texte: `Momentum 12-1 : ${n(v, 1, ' %')} — Inférieur à -10 % : pression vendeuse persistante.` };
+      }
+      case 'dist_ma200': {
+        if (vide(r.dist_ma200)) return null;
+        const v = Number(r.dist_ma200);
+        if (v > 25) return { niveau: 'amb', badge: 'Extension haussière', texte: `Écart à la MM200 : +${n(v, 1, ' %')} — Tendance fortement haussière mais éloignée de sa moyenne (> +25 %).` };
+        if (v >= 0) return { niveau: 'pos', badge: 'Tendance de fond haussière', texte: `Écart à la MM200 : +${n(v, 1, ' %')} — Le cours évolue au-dessus de sa moyenne mobile 200 jours.` };
+        return { niveau: 'neg', badge: 'Sous la MM200', texte: `Écart à la MM200 : ${n(v, 1, ' %')} — Le cours reste sous sa tendance longue de 200 séances.` };
+      }
+      case 'dist_52w': {
+        if (vide(r.dist_52w)) return null;
+        const v = Number(r.dist_52w);
+        if (v >= -5) return { niveau: 'pos', badge: 'Proche des sommets', texte: `Écart au plus haut 52 sem. : ${n(v, 1, ' %')} — À moins de 5 % de son sommet annuel (peu de résistance vendeuse).` };
+        if (v >= -20) return { niveau: 'neu', badge: 'Consolidation', texte: `Écart au plus haut 52 sem. : ${n(v, 1, ' %')} — Retrait modéré entre -5 % et -20 %.` };
+        return { niveau: 'neg', badge: 'Net retrait', texte: `Écart au plus haut 52 sem. : ${n(v, 1, ' %')} — Recul de plus de 20 % par rapport au pic annuel.` };
+      }
+      case 'rsi': {
+        if (vide(r.rsi)) return null;
+        const v = Number(r.rsi);
+        if (v > 70) return { niveau: 'amb', badge: 'Zone de surachat', texte: `RSI (14) : ${n(v, 0)} — Supérieur à 70 : tension acheteuse forte à court terme, risque de consolidation.` };
+        if (v >= 50) return { niveau: 'pos', badge: 'Dynamique saine', texte: `RSI (14) : ${n(v, 0)} — Compris entre 50 et 70 : flux acheteurs porteurs sans surchauffe excessive.` };
+        if (v >= 30) return { niveau: 'neu', badge: 'Zone faible', texte: `RSI (14) : ${n(v, 0)} — Compris entre 30 et 50 : dynamique hésitante ou baissière.` };
+        return { niveau: 'amb', badge: 'Zone de survente', texte: `RSI (14) : ${n(v, 0)} — Inférieur à 30 : excès vendeur à court terme (attendre une stabilisation avant d'entrer).` };
+      }
+      case 'score':
+      case 'score_lt':
+      case 'score_ct': {
+        const val = r[cle];
+        if (vide(val)) return null;
+        const v = Number(val);
+        const nomScore = cle === 'score_lt' ? 'Score Long Terme' : (cle === 'score_ct' ? 'Score Court Terme' : 'Score composite');
+        const niv = v >= 75 ? 'pos' : (v <= 30 ? 'neg' : 'neu');
+        const badge = v >= 75 ? 'Top quartile (≥ 75)' : (v <= 30 ? 'Bas de classement (≤ 30)' : 'Milieu de tableau');
+        const croisement = (!vide(r.score_lt) && !vide(r.score_ct)) ? ` Profil croisé : ${r.profil_lt_ct} (${r.score_lt} LT / ${r.score_ct} CT).` : '';
+        return { niveau: niv, badge, texte: `${nomScore} : ${v}/100 — Classe le titre devant ${v} % des valeurs de l'indice sur cet horizon.${croisement}` };
+      }
+      case 'profil_lt_ct': {
+        if (!r.profil_lt_ct || vide(r.score_lt) || vide(r.score_ct)) return null;
+        const p = r.profil_lt_ct;
+        const niv = p === 'Leader aligné' ? 'pos' : (p === 'À éviter' ? 'neg' : (p === 'Qualité en attente' ? 'amb' : 'neu'));
+        return { niveau: niv, badge: p, texte: `Score Long Terme : ${r.score_lt}/100 · Score Court Terme : ${r.score_ct}/100 — Configuration « ${p} ».` };
+      }
+      case 'signal': {
+        if (!r.signal) return null;
+        const s = r.signal;
+        const niv = s.startsWith('ACHAT') ? 'pos' : (s === 'VENTE' ? 'neg' : 'neu');
+        return { niveau: niv, badge: s, texte: `Signal actuel : ${s} (score global ${vide(r.score) ? '–' : r.score + '/100'}, couverture ${fmt(r.couverture, 0, ' %')}).` };
+      }
+      default:
+        return null;
+    }
+  }
+
   function fermerGlossairePopover() {
     $('#tq-glossaire-popover').remove();
   }
 
-  function ouvrirGlossairePopover(btnEl, cle) {
+  function ouvrirGlossairePopover(btnEl, cle, ticker) {
     const dict = window.GLOSSAIRE_FINANCIER || {};
     const entree = dict[cle];
     if (!entree) return;
 
+    const tkNorm = (ticker || '').trim();
     const dejaOuvert = $('#tq-glossaire-popover');
-    if (dejaOuvert.length && dejaOuvert.data('cle') === cle) {
+    if (dejaOuvert.length && dejaOuvert.data('cle') === cle && (dejaOuvert.data('ticker') || '') === tkNorm) {
       fermerGlossairePopover();
       return;
     }
     fermerGlossairePopover();
+
+    const row = tkNorm ? donnees[tkNorm] : null;
+    const diag = row ? evaluerIndicateurPourTitre(cle, row) : null;
+    const diagHtml = diag
+      ? `<div class="glossaire-diag diag-${esc(diag.niveau)}">
+          <div class="glossaire-diag-tete">
+            <span class="glossaire-diag-ticker">${esc(row.nom || tkNorm)} (${esc(tkNorm)})</span>
+            <span class="glossaire-diag-badge">${esc(diag.badge)}</span>
+          </div>
+          <p class="glossaire-diag-txt">${esc(diag.texte)}</p>
+        </div>`
+      : '';
 
     const wikiHtml = entree.wiki
       ? `<a class="glossaire-wiki" href="${esc(entree.wiki)}" target="_blank" rel="noopener noreferrer">Voir sur Wikipédia ↗</a>`
@@ -1341,16 +1602,17 @@ $(function () {
           </div>
           <button type="button" class="glossaire-popover-fermer" aria-label="Fermer">×</button>
         </div>
+        ${diagHtml}
         <p class="glossaire-popover-def">${esc(entree.definition)}</p>
         <p class="glossaire-popover-lect"><strong>Lecture :</strong> ${esc(entree.lecture)}</p>
         ${wikiHtml}
       </div>
-    `).data('cle', cle);
+    `).data('cle', cle).data('ticker', tkNorm);
 
     $('body').append(pop);
     const rect = btnEl.getBoundingClientRect();
     const popW = pop.outerWidth() || 330;
-    const popH = pop.outerHeight() || 170;
+    const popH = pop.outerHeight() || 190;
     let left = rect.left;
     let top = rect.bottom + 6;
     if (left + popW > window.innerWidth - 12) left = Math.max(12, window.innerWidth - popW - 12);
