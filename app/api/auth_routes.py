@@ -44,7 +44,7 @@ async def require_admin(request: Request) -> dict:
     user = await get_current_user(request)
     if not user:
         raise HTTPException(status_code=303, headers={"Location": "/login"})
-    if user["role"] != "admin":
+    if not user.get("is_admin") and user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Accès réservé aux administrateurs")
     return user
 

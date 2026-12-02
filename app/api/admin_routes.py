@@ -7,9 +7,10 @@ from pathlib import Path
 from fastapi import APIRouter, Request, Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
 
 from app.api.auth_routes import require_admin
-from app.engine.auth import lister_utilisateurs
+from app.engine.auth import lister_utilisateurs, modifier_statut_utilisateur, PLANS_VALIDES
 from app.engine import journal
 from app.api.screener import REGIONS, obtenir_tickers_pour_indice, RE_TICKER
 from app.engine.fetcher import (vider_cache, lister_entrees_cache,
@@ -145,6 +146,39 @@ async def api_admin_supprimer_index(index_name: str, user: dict = Depends(requir
 async def api_admin_vider_tout_cache(user: dict = Depends(require_admin)):
     supprimes = await asyncio.to_thread(vider_cache)
     return {"status": "ok", "deleted": supprimes}
+
+
+class StatutUtilisateurPayload(BaseModel):
+    user_id: int
+    plan: str | None = None
+    is_admin: bool | None = None
+
+
+@router.post("/admin/utilisateurs/statut")
+async def api_admin_modifier_statut_utilisateur(
+    payload: StatutUtilisateurPayload,
+    user: dict = Depends(require_admin),
+):
+    """Met à jour le plan (free/vip/pro) et/ou le rôle admin d'un utilisateur."""
+    if payload.plan is not None and payload.plan not in PLANS_VALIDES:
+        raise HTTPException(status_code=400, detail="Plan invalide (valeurs autorisées : free, vip, pro)")
+
+    if payload.is_admin is False and payload.user_id == user["id"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Protection anti-verrouillage : vous ne pouvez pas retirer vos propres droits administrateur."
+        )
+
+    maj = await asyncio.to_thread(
+        modifier_statut_utilisateur,
+        payload.user_id,
+        payload.plan,
+        payload.is_admin,
+    )
+    if not maj:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+
+    return {"ok": True, "user": maj}
 
 
 @router.post("/api/cron/refresh")

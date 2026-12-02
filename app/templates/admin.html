@@ -222,22 +222,66 @@
         </div>
     </div>
 
-    <!-- Utilisateurs -->
-    <h2>Utilisateurs inscrits</h2>
+    <!-- Gestion des utilisateurs & Statuts VIP -->
+    <h2 id="gestion-utilisateurs">Gestion des utilisateurs &amp; Statuts VIP</h2>
     <div class="admin-card">
-        <table>
-            <thead><tr><th>ID</th><th>E-mail</th><th>Role</th><th>Inscrit le</th></tr></thead>
-            <tbody>
-            {% for u in utilisateurs %}
-            <tr>
-                <td>{{ u.id }}</td>
-                <td>{{ u.email }}</td>
-                <td>{{ u.role }}</td>
-                <td>{{ u.cree_le }}</td>
-            </tr>
-            {% endfor %}
-            </tbody>
-        </table>
+        <div class="admin-users-barre">
+            <input type="search" id="filtre-utilisateurs" class="admin-users-search" placeholder="Filtrer par adresse e-mail…" aria-label="Filtrer les utilisateurs par e-mail">
+            <span class="discret admin-users-compte"><span id="nb-users-affiches">{{ utilisateurs | length }}</span> compte(s)</span>
+        </div>
+        <div id="users-feedback" class="admin-users-feedback" role="status" aria-live="polite" hidden></div>
+        <div class="admin-users-table-wrap">
+            <table id="table-utilisateurs">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>E-mail</th>
+                        <th>Inscrit le</th>
+                        <th>Statut</th>
+                        <th>Plan</th>
+                        <th>Droits Admin</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-utilisateurs">
+                {% for u in utilisateurs %}
+                {% set u_plan = u.plan | default('free', true) %}
+                {% set u_admin = u.is_admin or u.role == 'admin' %}
+                <tr data-user-id="{{ u.id }}" data-email="{{ u.email | lower }}">
+                    <td>{{ u.id }}</td>
+                    <td>
+                        <span class="user-email-txt">{{ u.email }}</span>
+                        {% if u.id == user.id %}<span class="badge-soi">(vous)</span>{% endif %}
+                    </td>
+                    <td class="discret">{{ (u.cree_le or '—')[:10] }}</td>
+                    <td class="td-statut-badges">
+                        <span class="badge-plan badge-plan-{{ u_plan }}" data-role="plan-badge">
+                            {% if u_plan == 'vip' %}VIP{% elif u_plan == 'pro' %}Pro{% else %}Free{% endif %}
+                        </span>
+                        {% if u_admin %}
+                        <span class="badge-admin" data-role="admin-badge">Admin</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <select class="select-plan-user" data-user-id="{{ u.id }}" data-prev="{{ u_plan }}" aria-label="Plan de {{ u.email }}">
+                            <option value="free" {% if u_plan == 'free' %}selected{% endif %}>Free</option>
+                            <option value="vip" {% if u_plan == 'vip' %}selected{% endif %}>VIP (Offert)</option>
+                            <option value="pro" {% if u_plan == 'pro' %}selected{% endif %}>Pro</option>
+                        </select>
+                    </td>
+                    <td>
+                        <button type="button"
+                                class="theme-btn btn-toggle-admin {% if u_admin %}est-admin{% endif %}"
+                                data-user-id="{{ u.id }}"
+                                data-admin="{{ '1' if u_admin else '0' }}"
+                                {% if u.id == user.id %}disabled title="Impossible de retirer vos propres droits administrateur"{% endif %}>
+                            {{ 'Retirer Admin' if u_admin else 'Accorder Admin' }}
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
     {% include "_footer.html" %}
 </div>
@@ -351,6 +395,121 @@ document.addEventListener("DOMContentLoaded", function () {
                 alert("Erreur réseau : " + err.message);
             } finally {
                 btnViderTout.disabled = false;
+            }
+        });
+    }
+    // Gestion des utilisateurs & Statuts VIP
+    const filtreUsers = document.getElementById("filtre-utilisateurs");
+    const tbodyUsers = document.getElementById("tbody-utilisateurs");
+    const nbUsersEl = document.getElementById("nb-users-affiches");
+    const feedbackEl = document.getElementById("users-feedback");
+    let feedbackTimer = null;
+
+    function afficherFeedbackUser(msg, estErreur) {
+        if (!feedbackEl) return;
+        feedbackEl.textContent = msg;
+        feedbackEl.className = "admin-users-feedback " + (estErreur ? "is-error" : "is-ok");
+        feedbackEl.hidden = false;
+        if (feedbackTimer) clearTimeout(feedbackTimer);
+        feedbackTimer = setTimeout(() => { feedbackEl.hidden = true; }, 4000);
+    }
+
+    function libellePlan(plan) {
+        if (plan === "vip") return "VIP";
+        if (plan === "pro") return "Pro";
+        return "Free";
+    }
+
+    function majLigneUtilisateur(tr, u) {
+        const tdBadges = tr.querySelector(".td-statut-badges");
+        if (tdBadges) {
+            const p = u.plan || "free";
+            let html = `<span class="badge-plan badge-plan-${p}" data-role="plan-badge">${libellePlan(p)}</span>`;
+            if (u.is_admin) {
+                html += ' <span class="badge-admin" data-role="admin-badge">Admin</span>';
+            }
+            tdBadges.innerHTML = html;
+        }
+        const sel = tr.querySelector(".select-plan-user");
+        if (sel) {
+            sel.value = u.plan || "free";
+            sel.setAttribute("data-prev", u.plan || "free");
+        }
+        const btn = tr.querySelector(".btn-toggle-admin");
+        if (btn) {
+            btn.setAttribute("data-admin", u.is_admin ? "1" : "0");
+            btn.classList.toggle("est-admin", !!u.is_admin);
+            btn.textContent = u.is_admin ? "Retirer Admin" : "Accorder Admin";
+        }
+    }
+
+    async function envoyerStatutUtilisateur(payload) {
+        const res = await fetch("/admin/utilisateurs/statut", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+            throw new Error(data.detail || "Erreur lors de la mise à jour");
+        }
+        return data;
+    }
+
+    if (filtreUsers && tbodyUsers) {
+        filtreUsers.addEventListener("input", function () {
+            const q = this.value.trim().toLowerCase();
+            let vis = 0;
+            tbodyUsers.querySelectorAll("tr[data-user-id]").forEach(tr => {
+                const email = tr.getAttribute("data-email") || "";
+                const ok = !q || email.includes(q);
+                tr.style.display = ok ? "" : "none";
+                if (ok) vis++;
+            });
+            if (nbUsersEl) nbUsersEl.textContent = String(vis);
+        });
+    }
+
+    if (tbodyUsers) {
+        tbodyUsers.addEventListener("change", async function (e) {
+            const sel = e.target.closest(".select-plan-user");
+            if (!sel) return;
+            const tr = sel.closest("tr");
+            const userId = Number(sel.getAttribute("data-user-id"));
+            const prevPlan = sel.getAttribute("data-prev") || "free";
+            const nouveauPlan = sel.value;
+            sel.disabled = true;
+            try {
+                const data = await envoyerStatutUtilisateur({ user_id: userId, plan: nouveauPlan });
+                majLigneUtilisateur(tr, data.user);
+                afficherFeedbackUser(`Plan mis à jour (${libellePlan(nouveauPlan)}) pour ${data.user.email}.`, false);
+            } catch (err) {
+                sel.value = prevPlan;
+                afficherFeedbackUser(err.message, true);
+            } finally {
+                sel.disabled = false;
+            }
+        });
+
+        tbodyUsers.addEventListener("click", async function (e) {
+            const btn = e.target.closest(".btn-toggle-admin");
+            if (!btn || btn.disabled) return;
+            const tr = btn.closest("tr");
+            const userId = Number(btn.getAttribute("data-user-id"));
+            const estActuellementAdmin = btn.getAttribute("data-admin") === "1";
+            const nouvelEtatAdmin = !estActuellementAdmin;
+            btn.disabled = true;
+            try {
+                const data = await envoyerStatutUtilisateur({ user_id: userId, is_admin: nouvelEtatAdmin });
+                majLigneUtilisateur(tr, data.user);
+                const msg = nouvelEtatAdmin
+                    ? `Droits administrateur accordés à ${data.user.email}.`
+                    : `Droits administrateur retirés à ${data.user.email}.`;
+                afficherFeedbackUser(msg, false);
+            } catch (err) {
+                afficherFeedbackUser(err.message, true);
+            } finally {
+                btn.disabled = false;
             }
         });
     }

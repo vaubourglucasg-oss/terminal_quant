@@ -22,7 +22,7 @@ from app.engine.journal import journaliser_scan
 from app.engine.graphiques import generer_graphique, PERIODES_VALIDES
 from app.api.auth_routes import require_admin, get_current_user
 from app.engine.sentiment import analyser_actualites
-from app.engine.auth import obtenir_preferences, sauvegarder_preferences
+from app.engine.auth import obtenir_preferences, sauvegarder_preferences, a_acces_pro
 
 router = APIRouter()
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -209,9 +209,12 @@ async def dashboard_view(request: Request, indice: str = "CAC 40", secteur: str 
         return RedirectResponse(url="/login", status_code=303)
     await asyncio.to_thread(sauvegarder_preferences, user["id"], {"dernier_indice": indice})
     _, _, regions, _ = await _contexte()
-    cfg = {"indice": indice, "secteur": secteur if secteur in SECTEURS else ""}
+    # TODO: activer le paywall lors du passage en mode payant (ex. bloquer selon acces_pro)
+    acces_pro = a_acces_pro(user)
+    cfg = {"indice": indice, "secteur": secteur if secteur in SECTEURS else "", "acces_pro": acces_pro}
     return templates.TemplateResponse(request=request, name="dashboard.html", context={
         "user": user,
+        "acces_pro": acces_pro,
         "indice": indice, "secteur": cfg["secteur"], "regions": regions, "cfg": cfg}, headers=SANS_CACHE)
 
 
