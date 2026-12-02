@@ -30,6 +30,7 @@ TEMPLATES_DIR = BASE_DIR / "app" / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 SANS_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate"}
 _CATALOG_CACHE = {"ts": 0.0, "items": []}
+_MACRO_CACHE = {"ts": 0.0, "items": []}
 
 
 def lire_reglages(brut):
@@ -83,15 +84,28 @@ def obtenir_tickers_pour_indice(indice: str):
 
     if indice in ("SP 500", "S&P 500"):
         en_cache = lire_meta("tickers_sp500")
+        now = time.time()
+        if isinstance(en_cache, dict):
+            cached_list = en_cache.get("tickers")
+            ts = en_cache.get("ts", 0.0)
+            if isinstance(cached_list, list) and len(cached_list) > 400 and (now - ts) < 86400.0:
+                return cached_list
+        elif isinstance(en_cache, list) and len(en_cache) > 400:
+            ecrire_meta("tickers_sp500", {"ts": now, "tickers": en_cache})
+            return en_cache
+
         try:
             url = "https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv"
             tickers = pd.read_csv(url)["Symbol"].dropna().astype(str).tolist()
             clean = [t.replace(".", "-") for t in tickers]
             if len(clean) > 400:
-                ecrire_meta("tickers_sp500", clean)
+                ecrire_meta("tickers_sp500", {"ts": now, "tickers": clean})
                 return clean
         except Exception as e:
             print(f"Erreur chargement liste S&P 500: {e}")
+
+        if isinstance(en_cache, dict) and isinstance(en_cache.get("tickers"), list) and len(en_cache["tickers"]) > 400:
+            return en_cache["tickers"]
         if isinstance(en_cache, list) and len(en_cache) > 400:
             return en_cache
         return ["AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "META", "TSLA", "BRK-B", "UNH", "JNJ", "JPM", "V",
@@ -413,7 +427,7 @@ async def api_post_watchlists(request: Request):
 
 
 # ---------------------------------------------------------------------------
-# Contexte de marché en direct (49 indicateurs, sans cache SQLite)
+# Contexte de marché en direct (49 indicateurs, avec cache mémoire TTL 5 min)
 # ---------------------------------------------------------------------------
 MACRO_ACTIFS = [
     # Groupe macro : Taux, volatilité, devises & liquidité (11)
@@ -674,13 +688,20 @@ def _recuperer_macro_direct() -> list:
 
 
 @router.get("/api/macro")
-async def api_macro_direct(request: Request):
-    """Retourne les 49 indicateurs macroéconomiques, matières premières et sectoriels en direct."""
+async def api_macro_direct(request: Request, force: bool = False):
+    """Retourne les 49 indicateurs macroéconomiques, matières premières et sectoriels (cache TTL 5 min)."""
     user = await get_current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Connexion requise")
+    now = time.time()
+    if not force and _MACRO_CACHE["items"] and (now - _MACRO_CACHE["ts"]) < 300.0:
+        return JSONResponse(content={"items": _MACRO_CACHE["items"]}, headers=SANS_CACHE)
     try:
         items = await asyncio.to_thread(_recuperer_macro_direct)
     except Exception as e:
+        if _MACRO_CACHE["items"]:
+            return JSONResponse(content={"items": _MACRO_CACHE["items"]}, headers=SANS_CACHE)
         raise HTTPException(status_code=502, detail=f"Erreur récupération macro : {e}")
+    _MACRO_CACHE["ts"] = now
+    _MACRO_CACHE["items"] = items
     return JSONResponse(content={"items": items}, headers=SANS_CACHE)

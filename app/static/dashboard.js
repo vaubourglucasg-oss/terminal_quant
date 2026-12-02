@@ -123,6 +123,11 @@ $(function () {
         watchlists = { lists: d.lists, items: d.items };
         sauverWatchlistsLocal();
         synchroniserSelectWatchlists();
+        const savedFav = window.Reglages ? (window.Reglages.lire('filtres_tableau') || {}).fav : '';
+        const selFav = $('#f-fav');
+        if (savedFav && selFav.length && selFav.find(`option[value="${savedFav.replace(/"/g, '\\"')}"]`).length) {
+          selFav.val(savedFav);
+        }
         rafraichirEtoiles();
         if (typeof table !== 'undefined' && table.draw) {
           table.draw(false);
@@ -197,7 +202,11 @@ $(function () {
         return v || '';
       } },
     { data: 'prix', defaultContent: '', className: 'num', title: 'Cours',
-      render: (v, type, r) => type === 'display' ? `${fmt(v, 2)} <small>${esc(r.devise)}</small>` : (vide(v) ? -1e12 : v) },
+      render: (v, type, r) => {
+        if (type === 'export') return vide(v) ? '' : v;
+        if (type === 'display') return `${fmt(v, 2)} <small>${esc(r.devise)}</small>`;
+        return vide(v) ? -1e12 : v;
+      } },
     { data: 'score', defaultContent: '', className: 'num',
       title: '<span title="Rang percentile (0-100) du score composite parmi les titres analysés de ce marché. 90 = parmi les 10 % meilleurs.">Score</span>',
       render: (v, type) => {
@@ -958,7 +967,7 @@ $(function () {
     $('#topbar-status').text('Hors ligne');
   };
 
-  // ---------- Colonne latérale droite : Contexte de marché en direct ----------
+  // ---------- Colonne latérale droite : Contexte de marché (cache sessionStorage 5 min) ----------
   const macroRail = document.querySelector('.macro-rail');
   const macroListes = {
     macro: document.getElementById('macro-list-macro'),
@@ -969,6 +978,8 @@ $(function () {
   };
   const btnMajMacro = document.getElementById('btn-maj-macro');
   const inputFiltreMacro = document.getElementById('macro-filter');
+  const MACRO_SESSION_KEY = 'tq_macro_cache_v1';
+  const MACRO_TTL_MS = 5 * 60 * 1000;
 
   function normaliserTexteMacro(txt) {
     return String(txt || '')
@@ -1062,76 +1073,101 @@ $(function () {
     }
   }
 
-  async function chargerContexteMacro() {
+  function rendreContexteMacro(items) {
+    Object.values(macroListes).forEach(ul => {
+      if (ul) ul.innerHTML = '';
+    });
+
+    items.forEach(item => {
+      const ul = macroListes[item.groupe];
+      if (!ul) return;
+
+      const dec = Number.isInteger(item.dec) ? item.dec : 1;
+      const unite = item.unite || '';
+      const prixValide = item.prix !== null && item.prix !== undefined && Number.isFinite(Number(item.prix));
+      const prixTxt = prixValide ? `${formaterNombreFr(item.prix, dec)}${unite}` : '—';
+
+      const v1j = formaterVarMacro(item.var_1j);
+      const v1m = formaterVarMacro(item.var_1m);
+      const v1a = formaterVarMacro(item.var_1a);
+
+      const minOk = item.min_52s !== null && item.min_52s !== undefined && Number.isFinite(Number(item.min_52s));
+      const maxOk = item.max_52s !== null && item.max_52s !== undefined && Number.isFinite(Number(item.max_52s));
+      let posPct = 50;
+      if (prixValide && minOk && maxOk && Number(item.max_52s) > Number(item.min_52s)) {
+        posPct = ((Number(item.prix) - Number(item.min_52s)) / (Number(item.max_52s) - Number(item.min_52s))) * 100;
+        posPct = Math.max(0, Math.min(100, posPct));
+      }
+      const minTxt = minOk ? `${formaterNombreFr(item.min_52s, dec)}${unite}` : '—';
+      const maxTxt = maxOk ? `${formaterNombreFr(item.max_52s, dec)}${unite}` : '—';
+
+      const estPos = item.var_1m !== null && item.var_1m !== undefined ? Number(item.var_1m) >= 0 : true;
+      const svgHtml = genererSparklineSvg(item.spark, estPos);
+      const btnSecteurHtml = item.secteur
+        ? `<button type="button" class="macro-filtrer-secteur" data-secteur="${esc(item.secteur)}">Filtrer le tableau (${esc(SECTEURS_FR[item.secteur] || item.secteur)})</button>`
+        : '';
+
+      const li = document.createElement('li');
+      li.className = 'macro-row';
+      li.dataset.recherche = normaliserTexteMacro(`${item.nom || ''} ${item.ticker || ''} ${item.description || ''}`);
+      li.innerHTML = `<div class="macro-item" role="button" tabindex="0" aria-expanded="false" title="Cliquer pour afficher l'analyse de ${esc(item.nom || item.ticker)}">`
+        + `<span class="macro-item-nom"><span class="macro-chevron" aria-hidden="true">▸</span><span>${esc(item.nom || item.ticker)}</span></span>`
+        + `<span class="macro-item-val"><span class="macro-prix">${esc(prixTxt)}</span>`
+        + `<span class="macro-var ${v1m.classe}">${esc(v1m.texte)}</span></span>`
+        + `</div>`
+        + `<div class="macro-detail" style="display: none;">`
+        + `<div class="macro-detail-tete"><span>${esc(item.ticker || '')}</span><span>Tendance 30 séances</span></div>`
+        + svgHtml
+        + `<div class="macro-metriques">`
+        + `<div><span>1J</span><strong class="${v1j.classe}">${esc(v1j.texte)}</strong></div>`
+        + `<div><span>1M</span><strong class="${v1m.classe}">${esc(v1m.texte)}</strong></div>`
+        + `<div><span>1A</span><strong class="${v1a.classe}">${esc(v1a.texte)}</strong></div>`
+        + `</div>`
+        + `<div class="macro-range">`
+        + `<div class="macro-range-bornes"><span>Min 52s : ${esc(minTxt)}</span><span>Max 52s : ${esc(maxTxt)}</span></div>`
+        + `<div class="macro-range-barre"><span class="macro-range-curseur" style="left: ${posPct.toFixed(1)}%;"></span></div>`
+        + `</div>`
+        + `<p class="macro-texte"><strong>Rôle :</strong> ${esc(item.description || '')}</p>`
+        + `<p class="macro-texte"><strong>Impact actions :</strong> ${esc(item.impact || '')}</p>`
+        + btnSecteurHtml
+        + `</div>`;
+      ul.appendChild(li);
+    });
+
+    appliquerFiltreMacro();
+  }
+
+  async function chargerContexteMacro(force = false) {
     if (!macroListes.macro) return;
+
+    if (!force) {
+      try {
+        const brut = sessionStorage.getItem(MACRO_SESSION_KEY);
+        if (brut) {
+          const cache = JSON.parse(brut);
+          if (cache && Array.isArray(cache.items) && cache.items.length > 0 && (Date.now() - Number(cache.ts || 0)) < MACRO_TTL_MS) {
+            rendreContexteMacro(cache.items);
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+
     if (btnMajMacro) btnMajMacro.disabled = true;
     try {
-      const resp = await fetch('/api/macro', { cache: 'no-store' });
+      const endpoint = force ? '/api/macro?force=1' : '/api/macro';
+      const resp = await fetch(endpoint, { cache: 'no-store' });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
       const items = Array.isArray(data && data.items) ? data.items : [];
 
-      Object.values(macroListes).forEach(ul => {
-        if (ul) ul.innerHTML = '';
-      });
+      if (items.length > 0) {
+        try {
+          sessionStorage.setItem(MACRO_SESSION_KEY, JSON.stringify({ ts: Date.now(), items }));
+        } catch (e) {}
+      }
 
-      items.forEach(item => {
-        const ul = macroListes[item.groupe];
-        if (!ul) return;
-
-        const dec = Number.isInteger(item.dec) ? item.dec : 1;
-        const unite = item.unite || '';
-        const prixValide = item.prix !== null && item.prix !== undefined && Number.isFinite(Number(item.prix));
-        const prixTxt = prixValide ? `${formaterNombreFr(item.prix, dec)}${unite}` : '—';
-
-        const v1j = formaterVarMacro(item.var_1j);
-        const v1m = formaterVarMacro(item.var_1m);
-        const v1a = formaterVarMacro(item.var_1a);
-
-        const minOk = item.min_52s !== null && item.min_52s !== undefined && Number.isFinite(Number(item.min_52s));
-        const maxOk = item.max_52s !== null && item.max_52s !== undefined && Number.isFinite(Number(item.max_52s));
-        let posPct = 50;
-        if (prixValide && minOk && maxOk && Number(item.max_52s) > Number(item.min_52s)) {
-          posPct = ((Number(item.prix) - Number(item.min_52s)) / (Number(item.max_52s) - Number(item.min_52s))) * 100;
-          posPct = Math.max(0, Math.min(100, posPct));
-        }
-        const minTxt = minOk ? `${formaterNombreFr(item.min_52s, dec)}${unite}` : '—';
-        const maxTxt = maxOk ? `${formaterNombreFr(item.max_52s, dec)}${unite}` : '—';
-
-        const estPos = item.var_1m !== null && item.var_1m !== undefined ? Number(item.var_1m) >= 0 : true;
-        const svgHtml = genererSparklineSvg(item.spark, estPos);
-        const btnSecteurHtml = item.secteur
-          ? `<button type="button" class="macro-filtrer-secteur" data-secteur="${esc(item.secteur)}">Filtrer le tableau (${esc(SECTEURS_FR[item.secteur] || item.secteur)})</button>`
-          : '';
-
-        const li = document.createElement('li');
-        li.className = 'macro-row';
-        li.dataset.recherche = normaliserTexteMacro(`${item.nom || ''} ${item.ticker || ''} ${item.description || ''}`);
-        li.innerHTML = `<div class="macro-item" role="button" tabindex="0" aria-expanded="false" title="Cliquer pour afficher l'analyse de ${esc(item.nom || item.ticker)}">`
-          + `<span class="macro-item-nom"><span class="macro-chevron" aria-hidden="true">▸</span><span>${esc(item.nom || item.ticker)}</span></span>`
-          + `<span class="macro-item-val"><span class="macro-prix">${esc(prixTxt)}</span>`
-          + `<span class="macro-var ${v1m.classe}">${esc(v1m.texte)}</span></span>`
-          + `</div>`
-          + `<div class="macro-detail" style="display: none;">`
-          + `<div class="macro-detail-tete"><span>${esc(item.ticker || '')}</span><span>Tendance 30 séances</span></div>`
-          + svgHtml
-          + `<div class="macro-metriques">`
-          + `<div><span>1J</span><strong class="${v1j.classe}">${esc(v1j.texte)}</strong></div>`
-          + `<div><span>1M</span><strong class="${v1m.classe}">${esc(v1m.texte)}</strong></div>`
-          + `<div><span>1A</span><strong class="${v1a.classe}">${esc(v1a.texte)}</strong></div>`
-          + `</div>`
-          + `<div class="macro-range">`
-          + `<div class="macro-range-bornes"><span>Min 52s : ${esc(minTxt)}</span><span>Max 52s : ${esc(maxTxt)}</span></div>`
-          + `<div class="macro-range-barre"><span class="macro-range-curseur" style="left: ${posPct.toFixed(1)}%;"></span></div>`
-          + `</div>`
-          + `<p class="macro-texte"><strong>Rôle :</strong> ${esc(item.description || '')}</p>`
-          + `<p class="macro-texte"><strong>Impact actions :</strong> ${esc(item.impact || '')}</p>`
-          + btnSecteurHtml
-          + `</div>`;
-        ul.appendChild(li);
-      });
-
-      appliquerFiltreMacro();
+      rendreContexteMacro(items);
     } catch (err) {
       Object.values(macroListes).forEach(ul => {
         if (ul && !ul.children.length) {
@@ -1171,12 +1207,12 @@ $(function () {
   }
 
   if (btnMajMacro) {
-    btnMajMacro.addEventListener('click', chargerContexteMacro);
+    btnMajMacro.addEventListener('click', () => chargerContexteMacro(true));
   }
   if (inputFiltreMacro) {
     inputFiltreMacro.addEventListener('input', appliquerFiltreMacro);
   }
-  chargerContexteMacro();
+  chargerContexteMacro(false);
 
   // ---------- Calendrier des publications & dividendes sur les titres suivis ----------
   const calListeEl = document.getElementById('cal-suivis-list');
@@ -1431,6 +1467,7 @@ $(function () {
       if (inp) inp.focus();
     });
   }
+
   // ---------- Horaires d'ouverture & fermeture en direct selon l'indice ----------
   const PLACES_BOURSIERES = {
     'SP 500':        { place: 'NYSE / NASDAQ',   tz: 'America/New_York',    ouv: [9, 30],  ferm: [16, 0] },
@@ -1468,7 +1505,7 @@ $(function () {
       y: parseInt(val('year'), 10),
       m: parseInt(val('month'), 10),
       d: parseInt(val('day'), 10),
-      wd: val('weekday'), // Mon, Tue, Wed, Thu, Fri, Sat, Sun
+      wd: val('weekday'),
       h: h === 24 ? 0 : h,
       min: parseInt(val('minute'), 10),
       s: parseInt(val('second'), 10)
@@ -1509,7 +1546,6 @@ $(function () {
     const plageLocale = `${fmtHeureLoc(dtOuvAuj)} – ${fmtHeureLoc(dtFermAuj)}`;
     const plagePlace = `${String(cfgPlace.ouv[0]).padStart(2, '0')}:${String(cfgPlace.ouv[1]).padStart(2, '0')} – ${String(cfgPlace.ferm[0]).padStart(2, '0')}:${String(cfgPlace.ferm[1]).padStart(2, '0')}`;
 
-    // 1. Pause déjeuner (Asie)
     if (!estWeekEnd && cfgPlace.pause) {
       const minP1 = cfgPlace.pause[0][0] * 60 + cfgPlace.pause[0][1];
       const minP2 = cfgPlace.pause[1][0] * 60 + cfgPlace.pause[1][1];
@@ -1524,7 +1560,6 @@ $(function () {
       }
     }
 
-    // 2. Séance ouverte
     if (!estWeekEnd && minJour >= minOuv && minJour < minFerm) {
       return {
         etat: 'ouvert',
@@ -1534,7 +1569,6 @@ $(function () {
       };
     }
 
-    // 3. Séance fermée : calcul de la prochaine ouverture ouvrée
     let decalageJours = 0;
     if (!estWeekEnd && minJour < minOuv) {
       decalageJours = 0;
@@ -1601,6 +1635,6 @@ $(function () {
 
   majHorairesBourse();
   setInterval(majHorairesBourse, 30000);
-  
+
   Object.assign(window.Quant, { src, majResume, focaliserTicker, chargerContexteMacro, chargerCalendrierSuivis, assurerModaleGuide });
 });
