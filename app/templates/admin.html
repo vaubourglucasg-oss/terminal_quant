@@ -255,17 +255,16 @@
                     <td class="discret">{{ (u.cree_le or '—')[:10] }}</td>
                     <td class="td-statut-badges">
                         <span class="badge-plan badge-plan-{{ u_plan }}" data-role="plan-badge">
-                            {% if u_plan == 'vip' %}VIP{% elif u_plan == 'pro' %}Pro{% else %}Free{% endif %}
+                            {% if u_plan == 'vip' %}VIP{% else %}Free{% endif %}
                         </span>
                         {% if u_admin %}
                         <span class="badge-admin" data-role="admin-badge">Admin</span>
                         {% endif %}
                     </td>
                     <td>
-                        <select class="select-plan-user" data-user-id="{{ u.id }}" data-prev="{{ u_plan }}" aria-label="Plan de {{ u.email }}">
-                            <option value="free" {% if u_plan == 'free' %}selected{% endif %}>Free</option>
-                            <option value="vip" {% if u_plan == 'vip' %}selected{% endif %}>VIP (Offert)</option>
-                            <option value="pro" {% if u_plan == 'pro' %}selected{% endif %}>Pro</option>
+                        <select class="select-plan-user" data-user-id="{{ u.id }}" data-prev="{{ u_plan }}" aria-label="Statut VIP de {{ u.email }}">
+                            <option value="free" {% if u_plan != 'vip' %}selected{% endif %}>Free (Standard)</option>
+                            <option value="vip" {% if u_plan == 'vip' %}selected{% endif %}>VIP (Pro offert)</option>
                         </select>
                     </td>
                     <td>
@@ -415,9 +414,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function libellePlan(plan) {
-        if (plan === "vip") return "VIP";
-        if (plan === "pro") return "Pro";
-        return "Free";
+        return plan === "vip" ? "VIP" : "Free";
     }
 
     function majLigneUtilisateur(tr, u) {

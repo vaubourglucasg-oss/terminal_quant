@@ -159,9 +159,9 @@ async def api_admin_modifier_statut_utilisateur(
     payload: StatutUtilisateurPayload,
     user: dict = Depends(require_admin),
 ):
-    """Met à jour le plan (free/vip/pro) et/ou le rôle admin d'un utilisateur."""
+    """Met à jour le plan (free / vip) et/ou le rôle admin d'un utilisateur."""
     if payload.plan is not None and payload.plan not in PLANS_VALIDES:
-        raise HTTPException(status_code=400, detail="Plan invalide (valeurs autorisées : free, vip, pro)")
+        raise HTTPException(status_code=400, detail="Plan invalide (valeurs autorisées : free, vip)")
 
     if payload.is_admin is False and payload.user_id == user["id"]:
         raise HTTPException(

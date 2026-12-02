@@ -25,7 +25,7 @@ _USERS_DB_EXPLICITE = os.environ.get("USERS_DB", "").strip()
 PERSISTENT_DB_PATH = os.path.join(DATA_DIR, "users.db") if (EST_FUSE and not _USERS_DB_EXPLICITE) else None
 DB_PATH = _USERS_DB_EXPLICITE or ("/tmp/users.db" if PERSISTENT_DB_PATH else os.path.join(DATA_DIR, "users.db"))
 
-PLANS_VALIDES = ("free", "vip", "pro")
+PLANS_VALIDES = ("free", "vip")
 _verrou_gcs = threading.Lock()
 _dernier_export_gcs_ts = 0.0
 _dernier_import_gcs_mtime = 0.0
@@ -150,14 +150,14 @@ def _normaliser_user_dict(row) -> dict | None:
 
 
 def a_acces_pro(user: dict | None) -> bool:
-    """Retourne True si l'utilisateur est admin ou dispose d'un statut VIP/Pro.
+    """Retourne True si l'utilisateur est admin ou dispose d'un statut VIP (Pro offert).
     # TODO: activer le paywall lors du passage en mode payant
     """
     if not user:
         return False
     if bool(user.get("is_admin")) or user.get("role") == "admin":
         return True
-    return user.get("plan") in ("vip", "pro")
+    return user.get("plan") == "vip"
 
 
 def _conn():
@@ -192,7 +192,7 @@ def init_db():
                 conn.execute("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0")
             conn.execute("UPDATE users SET is_admin = 1 WHERE role = 'admin' AND COALESCE(is_admin, 0) = 0")
             conn.execute("UPDATE users SET role = 'admin' WHERE is_admin = 1 AND role != 'admin'")
-            conn.execute("UPDATE users SET plan = 'free' WHERE plan IS NULL OR plan NOT IN ('free', 'vip', 'pro')")
+            conn.execute("UPDATE users SET plan = 'free' WHERE plan IS NULL OR plan NOT IN ('free', 'vip')")
             conn.commit()
         finally:
             conn.close()
@@ -289,7 +289,7 @@ def lister_utilisateurs() -> list[dict]:
 
 
 def modifier_statut_utilisateur(user_id: int, plan: str | None = None, is_admin: bool | None = None) -> dict | None:
-    """Met à jour le plan ('free', 'vip', 'pro') et/ou les droits admin d'un utilisateur et persiste sur GCS."""
+    """Met à jour le plan ('free' ou 'vip') et/ou les droits admin d'un utilisateur et persiste sur GCS."""
     if plan is not None and plan not in PLANS_VALIDES:
         raise ValueError(f"Plan invalide : {plan}")
 
