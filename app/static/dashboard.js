@@ -292,8 +292,6 @@ $(function () {
     'Marge séc.', 'Valeur estimée', 'ROIC − WACC', 'FCF yield', 'PER',
     'Croiss. CA 3 ans', 'Volatilité', 'Momentum 12-1', 'Mise à jour'
   ];
-  const COLONNES_SECONDAIRES = [2, 12, 14, 15, 16, 17];
-  let colonnesManuelles = false;
 
   const COLS_EXPORT = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 
@@ -317,23 +315,9 @@ $(function () {
 
   window.Quant.table = table;
 
-  /* ---------- Adaptation automatique & sélecteur manuel de colonnes ---------- */
+  /* ---------- Ajustement fluide des largeurs & sélecteur manuel de colonnes ---------- */
   function appliquerColonnesAdaptatives() {
-    if (colonnesManuelles) return;
-    const conteneur = document.querySelector('.tableau');
-    const largeur = conteneur ? conteneur.clientWidth : window.innerWidth;
-    const afficherSecondaires = largeur >= 1220;
-    let modifie = false;
-    COLONNES_SECONDAIRES.forEach(idx => {
-      const col = table.column(idx);
-      if (col.visible() !== afficherSecondaires) {
-        col.visible(afficherSecondaires, false);
-        modifie = true;
-      }
-    });
-    if (modifie) {
-      table.columns.adjust().draw(false);
-    }
+    table.columns.adjust();
   }
 
   function fermerMenuColonnes() {
@@ -355,7 +339,7 @@ $(function () {
       <div id="tq-cols-popover" class="cols-popover" role="dialog" aria-label="Affichage des colonnes">
         <div class="cols-popover-tete">
           <strong>Colonnes visibles</strong>
-          <button type="button" class="cols-popover-auto" title="Réactiver l'adaptation automatique à la largeur">Auto</button>
+          <button type="button" class="cols-popover-auto" title="Réafficher toutes les colonnes">Tout</button>
         </div>
         <div class="cols-popover-liste">${itemsHtml}</div>
       </div>
@@ -372,14 +356,13 @@ $(function () {
 
     pop.on('click', e => e.stopPropagation());
     pop.find('.tq-col-chk').on('change', function () {
-      colonnesManuelles = true;
       const idx = parseInt(this.dataset.col, 10);
       table.column(idx).visible(this.checked, false);
       table.columns.adjust().draw(false);
     });
     pop.find('.cols-popover-auto').on('click', function () {
-      colonnesManuelles = false;
-      appliquerColonnesAdaptatives();
+      COLONNES_LIBELLES.forEach((_, idx) => table.column(idx).visible(true, false));
+      table.columns.adjust().draw(false);
       fermerMenuColonnes();
     });
   }
@@ -1626,7 +1609,7 @@ $(function () {
   $(document).on('click', '.aide-terme', function (e) {
     e.preventDefault();
     e.stopPropagation();
-    ouvrirGlossairePopover(this, this.dataset.terme);
+    ouvrirGlossairePopover(this, this.dataset.terme, this.dataset.ticker || '');
   });
 
   $(document).on('click', function (e) {
