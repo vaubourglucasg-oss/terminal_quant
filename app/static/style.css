@@ -3159,3 +3159,33 @@ html.welcome-arrive .macro-corps > *:nth-child(n+6) { animation-delay: 1.60s; }
 @media (prefers-reduced-motion: reduce) {
   html.welcome-arrive * { animation: none !important; }
 }
+
+
+/* =====================================================================
+   MODE CLAIR CHAUD — sable, crème et brun terre ; fonds doux, contrastes conservés
+   (ne touche que les variables du mode clair ; le mode sombre est inchangé)
+   ===================================================================== */
+html.light-mode {
+  --papier: #E0D3BD;
+  --surface: #EBE0CD;
+  --surface-alt: #E3D7C2;
+  --encre: #2A2119;
+  --muted: #6A5B4A;
+  --trait: #CDBFA5;
+  --marine: #8C4A2B;
+  --marine-fonce: #6F3820;
+  --marine-pale: rgba(140, 74, 43, 0.11);
+  --vert: #3F6B45;
+  --vert-pale: rgba(63, 107, 69, 0.13);
+  --rouge: #A23B2F;
+  --rouge-pale: rgba(162, 59, 47, 0.11);
+  --ambre: #9A6A1C;
+  --ambre-pale: rgba(154, 106, 28, 0.14);
+  --hover-bg: #DACBB1;
+  --tr-hover: #E4D8C3;
+  --tr-ouvert: #E8D5BF;
+  --iframe-bg: #EBE0CD;
+  --ombre-carte: 0 8px 22px rgba(74, 48, 24, 0.14);
+  --ombre-douce: 0 3px 10px rgba(74, 48, 24, 0.10);
+}
+html.light-mode .tableau::-webkit-scrollbar-thumb { border-color: var(--surface); }
