@@ -17,6 +17,7 @@ from app.api.admin_routes import router as admin_router
 from app.api.legal_routes import router as legal_router
 from app.engine.auth import init_db, creer_ou_mettre_a_jour_admin
 from app.engine.scheduler import demarrer_scheduler, arreter_scheduler
+from app.routes.assistant import router as assistant_router
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -95,6 +96,7 @@ app.include_router(api_router)
 app.include_router(mindmap_router)
 app.include_router(journal_router)
 app.include_router(calendrier_router)
+app.include_router(assistant_router)
 
 @app.middleware("http")
 async def desactiver_cache_navigateur(request: Request, call_next):
