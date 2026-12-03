@@ -61,12 +61,16 @@ $(function () {
 
   function injecterBoutonOuverture() {
     if ($('#btn-ouvrir-assistant').length) return;
-    const btn = $('<button type="button" id="btn-ouvrir-assistant" class="bouton" style="margin-bottom:10px; width:100%;">🧭 Assistant d\'allocation (QCM)</button>');
-    const cible = $('#parametres');
-    if (cible.length) {
-      cible.before(btn);
+    const btn = $('<button type="button" id="btn-ouvrir-assistant" class="bouton">🧭 Assistant d\'allocation (QCM)</button>');
+    // Placé avec les filtres prédéfinis (à côté de « Comparer deux titres »), plus dans la case « Paramètres »
+    const barre = $('.presets').first();
+    if (barre.length) {
+      barre.append(btn);
     } else {
-      $('.tableau').before(btn);
+      // repli : section « Outils » juste au-dessus de la zone Paramètres de la colonne de gauche
+      const bas = $('.rail-bas').first();
+      const outils = $('<div class="rail-outils"></div>').append(btn);
+      if (bas.length) bas.before(outils); else $('.tableau').before(btn);
     }
     btn.on('click', () => {
       etape = 0;

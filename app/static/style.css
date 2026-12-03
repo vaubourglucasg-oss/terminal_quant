@@ -2921,3 +2921,241 @@ body.legal-body {
   padding-top: 8px;
   border-top: 1px solid var(--trait);
 }
+
+/* =====================================================================
+   AJOUTS v2 — lisibilité, correction du zoom, entrée en « diapositives »
+   (bloc purement additif : rien n'est supprimé, tout surcharge en fin de fichier)
+   ===================================================================== */
+
+/* ---------- 1. Hauteur réelle de la barre du haut (mise à jour par entree.js) ---------- */
+/* Les colonnes latérales étaient calées sur 54 px : quand la barre passe sur 2 lignes (zoom),
+   le bas des colonnes était masqué. entree.js recalcule --topbar-h en continu. */
+@media (min-width: 1281px) {
+  .macro-rail {
+    top: var(--topbar-h);
+    height: calc(100vh - var(--topbar-h));
+  }
+}
+.rail, .macro-rail { scrollbar-width: thin; scrollbar-color: var(--trait) transparent; }
+.rail::-webkit-scrollbar, .macro-rail::-webkit-scrollbar { width: 8px; }
+.rail::-webkit-scrollbar-thumb, .macro-rail::-webkit-scrollbar-thumb { background: var(--trait); border-radius: 8px; }
+
+/* Colonnes un peu plus étroites sur écrans moyens / zoom 125 % pour laisser de la place au tableau */
+@media (min-width: 1281px) and (max-width: 1600px) {
+  .app { grid-template-columns: 200px minmax(0, 1fr) 236px; }
+  .principal { padding: 18px 18px 48px; }
+}
+
+/* Panneau « Contexte de marché » repliable (bouton ajouté par entree.js) */
+@media (min-width: 1281px) {
+  body.macro-masque .app { grid-template-columns: 220px minmax(0, 1fr) 0; }
+  body.macro-masque .macro-rail { display: none; }
+}
+@media (min-width: 1281px) and (max-width: 1600px) {
+  body.macro-masque .app { grid-template-columns: 200px minmax(0, 1fr) 0; }
+}
+#btn-macro-toggle.actif { border-color: var(--marine); }
+@media (max-width: 1280px) { #btn-macro-toggle { display: none; } }
+
+/* ---------- 2. TABLEAU : toujours entièrement accessible (zoom, petits écrans) ---------- */
+/* Avant : 100 lignes de haut => la barre de défilement horizontale était tout en bas, invisible.
+   Maintenant : le tableau défile dans sa propre fenêtre, barre horizontale toujours visible,
+   en-têtes figés en haut. */
+.tableau {
+  max-height: calc(100vh - var(--topbar-h) - 24px);
+  min-height: 260px;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) var(--surface-alt);
+  border-radius: 8px;
+}
+.tableau::-webkit-scrollbar { height: 12px; width: 12px; }
+.tableau::-webkit-scrollbar-track { background: var(--surface-alt); }
+.tableau::-webkit-scrollbar-thumb { background: var(--trait); border-radius: 8px; border: 2px solid var(--surface); }
+.tableau::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+/* Aucune colonne ne doit s'écraser : le tableau garde sa largeur naturelle et défile */
+#tbl { width: max-content !important; min-width: 100%; }
+table.dataTable#tbl { width: max-content !important; }
+
+/* Les en-têtes restent collés en haut de la fenêtre du tableau (fond opaque) */
+#tbl thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface);
+  box-shadow: inset 0 -1px 0 var(--trait);
+}
+
+/* Barre d'outils du tableau (exports, recherche) : reste visible en haut à gauche */
+.tableau .dataTables_wrapper { min-width: 0; }
+.tableau .dt-buttons { position: sticky; left: 0; }
+.tableau .dataTables_filter { position: sticky; right: 0; }
+.tableau .dataTables_info,
+.tableau .dataTables_paginate { position: sticky; left: 0; }
+
+/* ---------- 3. LISIBILITÉ GÉNÉRALE ---------- */
+html { scroll-behavior: smooth; }
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+
+/* Barre du haut : verre dépoli discret */
+.topbar {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 1px 0 var(--trait), 0 8px 20px -14px rgba(0, 0, 0, .5);
+}
+.topbar-titre { font-size: 1.02rem; letter-spacing: -0.015em; }
+
+/* Boutons de la barre : même hauteur, même rythme */
+.theme-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  border-radius: 6px;
+  transition: border-color .16s ease, background-color .16s ease, transform .16s var(--ease-tactile), box-shadow .16s ease;
+}
+.theme-btn:hover { transform: translateY(-1px); box-shadow: var(--ombre-douce); }
+
+/* Colonne de gauche */
+.rail { background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface) 94%, var(--papier))); }
+.rail h3 {
+  text-transform: uppercase; letter-spacing: .08em; font-size: .68rem; font-weight: 600;
+  padding: 16px 18px 6px; opacity: .85;
+}
+.rail a.m { border-radius: 0 6px 6px 0; margin-right: 8px; }
+.rail a.m.actif { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--marine) 22%, transparent); }
+
+/* En-tête de page */
+.entete { padding-bottom: 6px; border-bottom: 1px solid var(--trait); margin-bottom: 4px; }
+.entete h1 { font-size: 1.75rem; letter-spacing: -0.025em; }
+.resume { font-size: .95rem; line-height: 1.55; max-width: 100ch; }
+.avancement progress { border-radius: 6px; height: 5px; }
+
+/* Filtres prédéfinis : pastilles */
+.presets { gap: 8px; margin: 12px 0; }
+.presets button, .presets .lien-bouton, .presets .bouton { border-radius: 999px; padding: 6px 14px; }
+.presets .bouton { width: auto; margin: 0; font: inherit; font-size: .88rem; }
+
+/* Bloc de filtres : cartes nettes, libellés lisibles, champs homogènes */
+.filtres {
+  border-radius: 10px;
+  padding: 16px 18px;
+  gap: 14px 18px;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+}
+.filtres label { font-size: .76rem; font-weight: 500; letter-spacing: .01em; gap: 6px; }
+.filtres label > span { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; min-height: 2.3em; }
+.filtres input, .filtres select {
+  height: 34px; border-radius: 6px; padding: 0 10px;
+  border: 1px solid var(--trait); background: var(--papier);
+  font: inherit; font-size: .88rem;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.filtres input:hover, .filtres select:hover { border-color: var(--muted); }
+.filtres input:focus, .filtres select:focus {
+  outline: none; border-color: var(--marine);
+  box-shadow: 0 0 0 3px var(--marine-pale);
+}
+
+/* Tableau : lignes aérées, survol net, chiffres alignés */
+.tableau { border-radius: 10px; box-shadow: var(--ombre-carte); }
+#tbl { font-size: clamp(0.72rem, 0.78vw, 0.85rem); }
+#tbl tbody tr { transition: background-color .12s ease; }
+#tbl tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface-alt) 55%, transparent); }
+#tbl tbody tr:hover { background: var(--tr-hover) !important; }
+#tbl tbody td { padding-top: 8px; padding-bottom: 8px; border-bottom: 1px solid color-mix(in srgb, var(--trait) 55%, transparent); }
+#tbl thead th { font-size: .74rem; text-transform: none; letter-spacing: .01em; }
+
+/* Colonne latérale droite */
+.macro-rail { background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface) 94%, var(--papier))); }
+.macro-groupe h3 { text-transform: uppercase; letter-spacing: .07em; font-size: .66rem; font-weight: 600; color: var(--muted); }
+.macro-list li { border-radius: 4px; transition: background-color .12s ease; }
+.macro-list li:hover { background: var(--hover-bg); }
+
+/* Boîtes de dialogue (comparateur, réglages, assistant) */
+dialog { border-radius: 12px; box-shadow: 0 30px 80px rgba(0, 0, 0, .55); }
+dialog::backdrop { background: rgba(0, 0, 0, .62); backdrop-filter: blur(3px); }
+dialog[open] { animation: tq-dlg-in .28s var(--ease-tactile) both; }
+@keyframes tq-dlg-in { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+
+/* ---------- 4. BOUTON QCM : sorti de la case « Paramètres » ---------- */
+#btn-ouvrir-assistant {
+  display: inline-flex; align-items: center; gap: 8px;
+  width: auto !important; margin: 0 !important;
+  border-radius: 999px; padding: 6px 16px; font-size: .88rem; font-weight: 600;
+  background: var(--marine); color: var(--papier); border: 1px solid var(--marine);
+  cursor: pointer;
+  transition: background-color .16s ease, transform .16s var(--ease-tactile), box-shadow .16s ease;
+}
+#btn-ouvrir-assistant:hover { background: var(--marine-fonce); transform: translateY(-1px); box-shadow: var(--ombre-douce); }
+/* Repli (si la barre de filtres prédéfinis n'existe pas) */
+.rail-outils { padding: 10px 14px 6px; }
+.rail-outils #btn-ouvrir-assistant { width: 100% !important; justify-content: center; border-radius: 6px; }
+
+/* ---------- 5. ENTRÉE « DIAPOSITIVES » après la traversée du O de WELCOME ---------- */
+/* Remplace le simple zoom du <body> : chaque zone de l'interface glisse à sa place,
+   l'une après l'autre, comme une animation d'entrée PowerPoint (« Entrée : glissé »).
+   `backwards` : aucun style résiduel une fois l'animation terminée. */
+html.welcome-arrive body { animation: none; }
+html.welcome-arrive { overflow-x: hidden; }
+
+@keyframes tq-glisse-haut   { from { opacity: 0; transform: translate3d(0, -48px, 0); } to { opacity: 1; transform: none; } }
+@keyframes tq-glisse-gauche { from { opacity: 0; transform: translate3d(-70px, 0, 0); } to { opacity: 1; transform: none; } }
+@keyframes tq-glisse-droite { from { opacity: 0; transform: translate3d(70px, 0, 0); }  to { opacity: 1; transform: none; } }
+@keyframes tq-glisse-bas    { from { opacity: 0; transform: translate3d(0, 46px, 0); }  to { opacity: 1; transform: none; } }
+@keyframes tq-zoom-doux     { from { opacity: 0; transform: scale(.965); }               to { opacity: 1; transform: none; } }
+
+html.welcome-arrive .topbar,
+html.welcome-arrive .rail,
+html.welcome-arrive .macro-rail,
+html.welcome-arrive .principal > *,
+html.welcome-arrive .rail > *,
+html.welcome-arrive .macro-corps > * {
+  animation-duration: .75s;
+  animation-timing-function: cubic-bezier(.16, 1, .3, 1);
+  animation-fill-mode: backwards;
+}
+
+/* Diapo 1 — la barre du haut tombe d'en haut */
+html.welcome-arrive .topbar { animation-name: tq-glisse-haut; animation-delay: .05s; }
+
+/* Diapo 2 — la colonne des marchés entre par la gauche, ses rubriques une à une */
+html.welcome-arrive .rail { animation-name: tq-glisse-gauche; animation-delay: .25s; }
+html.welcome-arrive .rail > * { animation-name: tq-glisse-gauche; animation-duration: .55s; }
+html.welcome-arrive .rail > *:nth-child(1) { animation-delay: .45s; }
+html.welcome-arrive .rail > *:nth-child(2) { animation-delay: .52s; }
+html.welcome-arrive .rail > *:nth-child(3) { animation-delay: .58s; }
+html.welcome-arrive .rail > *:nth-child(4) { animation-delay: .64s; }
+html.welcome-arrive .rail > *:nth-child(5) { animation-delay: .70s; }
+html.welcome-arrive .rail > *:nth-child(6) { animation-delay: .76s; }
+html.welcome-arrive .rail > *:nth-child(7) { animation-delay: .82s; }
+html.welcome-arrive .rail > *:nth-child(n+8) { animation-delay: .88s; }
+
+/* Diapo 3 — le contenu principal monte du bas, bloc après bloc */
+html.welcome-arrive .principal > * { animation-name: tq-glisse-bas; }
+html.welcome-arrive .principal > *:nth-child(1) { animation-delay: .50s; }  /* en-tête   */
+html.welcome-arrive .principal > *:nth-child(2) { animation-delay: .62s; }  /* avancement */
+html.welcome-arrive .principal > *:nth-child(3) { animation-delay: .72s; }  /* résumé    */
+html.welcome-arrive .principal > *:nth-child(4) { animation-delay: .84s; }  /* filtres prédéfinis */
+html.welcome-arrive .principal > *:nth-child(5) { animation-delay: 1.00s; } /* filtres   */
+html.welcome-arrive .principal > *:nth-child(6) { animation-name: tq-zoom-doux; animation-delay: 1.20s; animation-duration: .9s; } /* tableau */
+html.welcome-arrive .principal > *:nth-child(n+7) { animation-delay: 1.40s; }
+
+/* Diapo 4 — le contexte de marché entre par la droite, groupe par groupe */
+html.welcome-arrive .macro-rail { animation-name: tq-glisse-droite; animation-delay: .9s; }
+html.welcome-arrive .macro-corps > * { animation-name: tq-glisse-droite; animation-duration: .55s; }
+html.welcome-arrive .macro-corps > *:nth-child(1) { animation-delay: 1.10s; }
+html.welcome-arrive .macro-corps > *:nth-child(2) { animation-delay: 1.20s; }
+html.welcome-arrive .macro-corps > *:nth-child(3) { animation-delay: 1.30s; }
+html.welcome-arrive .macro-corps > *:nth-child(4) { animation-delay: 1.40s; }
+html.welcome-arrive .macro-corps > *:nth-child(5) { animation-delay: 1.50s; }
+html.welcome-arrive .macro-corps > *:nth-child(n+6) { animation-delay: 1.60s; }
+
+/* Petits écrans : on garde l'effet mais plus court, sans glissé latéral qui ferait déborder */
+@media (max-width: 900px) {
+  html.welcome-arrive .rail, html.welcome-arrive .rail > *,
+  html.welcome-arrive .macro-rail, html.welcome-arrive .macro-corps > * { animation-name: tq-glisse-bas; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.welcome-arrive * { animation: none !important; }
+}
