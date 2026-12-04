@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ ticker }} — Graphique avancé</title>
+    <script>
+      (function () {
+        try {
+          var h = (location.hash || '').replace('#', '');
+          var t = (h === 'light' || h === 'dark') ? h : (localStorage.getItem('quant_theme') === 'light' ? 'light' : 'dark');
+          if (t === 'light') document.documentElement.classList.add('light');
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+    <style>
+        :root {
+            --bg: #1a1a18;
+            --bg-elev: #22221f;
+            --bg-hover: #2c2c28;
+            --border: rgba(152, 148, 138, 0.22);
+            --text: #ece8df;
+            --muted: #9c988e;
+            --accent: #d9ab55;
+            --marine: #4da3c7;
+            --up: #1FA37A;
+            --down: #D4455A;
+        }
+        html.light {
+            --bg: #ffffff;
+            --bg-elev: #f6f7f9;
+            --bg-hover: #eaedf1;
+            --border: rgba(86, 102, 118, 0.22);
+            --text: #14212C;
+            --muted: #566676;
+            --accent: #A87510;
+            --marine: #0D5B7C;
+        }
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background: var(--bg); color: var(--text);
+            font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            font-size: 12px; overflow: hidden; user-select: none;
+        }
+        .studio { display: flex; flex-direction: column; width: 100%; height: 100%; }
+        .tv-topbar {
+            display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+            padding: 5px 8px; background: var(--bg-elev);
+            border-bottom: 1px solid var(--border); min-height: 38px; z-index: 20;
+        }
+        .tv-sep { width: 1px; height: 20px; background: var(--border); margin: 0 3px; }
+        .tv-btn {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 4px 8px; border-radius: 4px; border: 1px solid transparent;
+            background: transparent; color: var(--text); cursor: pointer;
+            font-size: 11.5px; font-weight: 500; transition: background 0.15s, border-color 0.15s;
+            white-space: nowrap;
+        }
+        .tv-btn:hover { background: var(--bg-hover); }
+        .tv-btn.actif {
+            background: rgba(217, 171, 85, 0.15); border-color: var(--accent); color: var(--accent);
+        }
+        html.light .tv-btn.actif {
+            background: rgba(13, 91, 124, 0.10); border-color: var(--marine); color: var(--marine);
+        }
+        .tv-group { display: inline-flex; align-items: center; gap: 2px; }
+        .tv-dropdown { position: relative; }
+        .tv-menu {
+            display: none; position: absolute; top: calc(100% + 4px); left: 0;
+            min-width: 250px; max-height: 400px; overflow-y: auto;
+            background: var(--bg-elev); border: 1px solid var(--border);
+            border-radius: 6px; padding: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+            z-index: 100;
+        }
+        .tv-dropdown.ouvert .tv-menu { display: block; }
+        .tv-menu-titre {
+            font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em;
+            color: var(--muted); padding: 5px 8px 3px; font-weight: 600;
+        }
+        .tv-check {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 5px 8px; border-radius: 4px; cursor: pointer; font-size: 12px;
+        }
+        .tv-check:hover { background: var(--bg-hover); }
+        .tv-check input { accent-color: var(--accent); cursor: pointer; }
+        .tv-cmp-box { display: flex; gap: 4px; padding: 6px 8px; }
+        .tv-cmp-box input {
+            flex: 1; background: var(--bg); color: var(--text);
+            border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px;
+            font-size: 11.5px; text-transform: uppercase;
+        }
+        .tv-corps { display: flex; flex: 1; min-height: 0; position: relative; }
+        .tv-leftbar {
+            width: 40px; background: var(--bg-elev); border-right: 1px solid var(--border);
+            display: flex; flex-direction: column; align-items: center;
+            padding: 6px 0; gap: 4px; z-index: 15; flex-shrink: 0;
+        }
+        .tv-tool {
+            width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
+            border-radius: 4px; border: 1px solid transparent; background: transparent;
+            color: var(--muted); cursor: pointer; font-size: 13px; transition: all 0.15s;
+        }
+        .tv-tool:hover { background: var(--bg-hover); color: var(--text); }
+        .tv-tool.actif {
+            background: rgba(217, 171, 85, 0.16); border-color: var(--accent); color: var(--accent);
+        }
+        html.light .tv-tool.actif {
+            background: rgba(13, 91, 124, 0.12); border-color: var(--marine); color: var(--marine);
+        }
+        .tv-canvas-wrap { flex: 1; position: relative; min-width: 0; min-height: 0; }
+        #tq-chart { width: 100%; height: 100%; }
+        .tv-ohlc-hud {
+            position: absolute; top: 6px; left: 10px; z-index: 12;
+            display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+            padding: 4px 9px; border-radius: 4px;
+            background: rgba(26, 26, 24, 0.80); backdrop-filter: blur(4px);
+            border: 1px solid var(--border); pointer-events: none;
+            font-variant-numeric: tabular-nums; font-size: 11.5px;
+        }
+        html.light .tv-ohlc-hud { background: rgba(255, 255, 255, 0.88); }
+        .tv-hud-ticker { font-weight: 700; color: var(--accent); }
+        html.light .tv-hud-ticker { color: var(--marine); }
+        .tv-hud-lbl { color: var(--muted); margin-right: 2px; }
+        .tv-val-up { color: var(--up); font-weight: 600; }
+        .tv-val-down { color: var(--down); font-weight: 600; }
+        .tv-hint-bar, .tv-rr-bar {
+            position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+            z-index: 14; padding: 5px 12px; border-radius: 4px;
+            background: var(--bg-elev); border: 1px solid var(--accent);
+            color: var(--text); font-size: 11.5px; display: none;
+            align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+        }
+        .tv-rr-bar input {
+            width: 48px; background: var(--bg); color: var(--text);
+            border: 1px solid var(--border); border-radius: 3px; padding: 2px 5px; font-size: 11.5px;
+        }
+        .tv-loader {
+            position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+            background: var(--bg); color: var(--muted); z-index: 30; font-size: 13px; gap: 8px;
+        }
+    </style>
+</head>
+<body>
+<div class="studio" id="tv-studio" data-ticker="{{ ticker }}" data-periode="{{ periode }}">
+    {% set COURT_FR = {'1d':'1J','5d':'5J','1mo':'1M','3mo':'3M','6mo':'6M','ytd':'YTD','1y':'1A','3y':'3A','5y':'5A','max':'MAX'} %}
+    <div class="tv-topbar">
+        <div class="tv-group" id="tv-periodes">
+            {% for code, lbl in periodes.items() %}
+            <button type="button" class="tv-btn {% if code == periode %}actif{% endif %}" data-periode="{{ code }}" title="{{ lbl }}">
+                {{ COURT_FR.get(code, code | upper) }}
+            </button>
+            {% endfor %}
+        </div>
+
+        <span class="tv-sep"></span>
+
+        <div class="tv-group" id="tv-chart-types">
+            <button type="button" class="tv-btn actif" data-type="candlestick" title="Chandeliers japonais">
+                <i class="fa-solid fa-chart-column"></i><span>Bougies</span>
+            </button>
+            <button type="button" class="tv-btn" data-type="heikin_ashi" title="Bougies lissées Heikin-Ashi">
+                <span>HA</span>
+            </button>
+            <button type="button" class="tv-btn" data-type="line" title="Courbe de clôture">
+                <i class="fa-solid fa-chart-line"></i><span>Courbe</span>
+            </button>
+            <button type="button" class="tv-btn" data-type="area" title="Aire dégradée">
+                <i class="fa-solid fa-chart-area"></i><span>Aire</span>
+            </button>
+            <button type="button" class="tv-btn" data-type="ohlc" title="Barres OHLC">
+                <span>OHLC</span>
+            </button>
+        </div>
+
+        <span class="tv-sep"></span>
+
+        <div class="tv-dropdown" id="dd-indicateurs">
+            <button type="button" class="tv-btn" data-dd-toggle="dd-indicateurs">
+                <i class="fa-solid fa-wave-square"></i><span>Indicateurs</span><i class="fa-solid fa-chevron-down" style="font-size:9px"></i>
+            </button>
+            <div class="tv-menu">
+                <div class="tv-menu-titre">Moyennes Mobiles Simples</div>
+                <label class="tv-check"><span>SMA 20</span><input type="checkbox" data-ind="sma20"></label>
+                <label class="tv-check"><span>SMA 50 (Golden/Death Cross)</span><input type="checkbox" data-ind="sma50" checked></label>
+                <label class="tv-check"><span>SMA 200 (Tendance longue)</span><input type="checkbox" data-ind="sma200" checked></label>
+                <div class="tv-menu-titre">Moyennes Exponentielles</div>
+                <label class="tv-check"><span>EMA 9</span><input type="checkbox" data-ind="ema9"></label>
+                <label class="tv-check"><span>EMA 21</span><input type="checkbox" data-ind="ema21"></label>
+                <label class="tv-check"><span>EMA 50</span><input type="checkbox" data-ind="ema50"></label>
+                <div class="tv-menu-titre">Volatilité &amp; Canaux</div>
+                <label class="tv-check"><span>Bandes de Bollinger (20, 2)</span><input type="checkbox" data-ind="bollinger" checked></label>
+                <label class="tv-check"><span>Nuage Ichimoku</span><input type="checkbox" data-ind="ichimoku"></label>
+                <label class="tv-check"><span>VWAP</span><input type="checkbox" data-ind="vwap"></label>
+                <label class="tv-check"><span>Supertrend (ATR 10, 3)</span><input type="checkbox" data-ind="supertrend"></label>
+                <div class="tv-menu-titre">Volumes</div>
+                <label class="tv-check"><span>Histogramme Volume + MM20</span><input type="checkbox" data-ind="volume" checked></label>
+                <label class="tv-check"><span>Profil de Volume (VPVR / POC)</span><input type="checkbox" data-ind="vpvr"></label>
+            </div>
+        </div>
+
+        <div class="tv-dropdown" id="dd-oscillateurs">
+            <button type="button" class="tv-btn" data-dd-toggle="dd-oscillateurs">
+                <i class="fa-solid fa-sliders"></i><span>Oscillateurs</span><i class="fa-solid fa-chevron-down" style="font-size:9px"></i>
+            </button>
+            <div class="tv-menu">
+                <div class="tv-menu-titre">Panneaux synchronisés</div>
+                <label class="tv-check"><span>RSI (14) — Surachat / Survente</span><input type="checkbox" data-osc="rsi" checked></label>
+                <label class="tv-check"><span>MACD (12, 26, 9)</span><input type="checkbox" data-osc="macd" checked></label>
+                <label class="tv-check"><span>Stochastique (%K / %D)</span><input type="checkbox" data-osc="stoch"></label>
+                <label class="tv-check"><span>ATR (14) — Volatilité</span><input type="checkbox" data-osc="atr"></label>
+                <label class="tv-check"><span>OBV — On-Balance Volume</span><input type="checkbox" data-osc="obv"></label>
+                <label class="tv-check"><span>ADX (14) — Force tendance</span><input type="checkbox" data-osc="adx"></label>
+            </div>
+        </div>
+
+        <div class="tv-dropdown" id="dd-reperes">
+            <button type="button" class="tv-btn" data-dd-toggle="dd-reperes">
+                <i class="fa-solid fa-layer-group"></i><span>Repères &amp; Comparer</span><i class="fa-solid fa-chevron-down" style="font-size:9px"></i>
+            </button>
+            <div class="tv-menu">
+                <div class="tv-menu-titre">Surcouches quantitatives</div>
+                <label class="tv-check"><span>Valorisation DCF (Bear/Base/Bull)</span><input type="checkbox" data-ovl="dcf"></label>
+                <label class="tv-check"><span>Plus Haut / Plus Bas 52 sem.</span><input type="checkbox" data-ovl="w52"></label>
+                <label class="tv-check"><span>Agenda (Résultats &amp; Dividendes)</span><input type="checkbox" data-ovl="events" checked></label>
+                <div class="tv-menu-titre">Comparer (Base 100 %)</div>
+                <div style="padding: 2px 8px 4px;">
+                    <button type="button" class="tv-btn" id="btn-cmp-bench" style="width:100%;justify-content:center;border-color:var(--border);">
+                        Indice de référence
+                    </button>
+                </div>
+                <div class="tv-cmp-box">
+                    <input type="text" id="inp-cmp-ticker" placeholder="Ex: MSFT, AIR.PA">
+                    <button type="button" class="tv-btn actif" id="btn-cmp-apply">OK</button>
+                    <button type="button" class="tv-btn" id="btn-cmp-clear" title="Retirer comparaison">×</button>
+                </div>
+            </div>
+        </div>
+
+        <span class="tv-sep"></span>
+
+        <button type="button" class="tv-btn" id="btn-scale-log" title="Basculer échelle Logarithmique / Linéaire">Log</button>
+        <button type="button" class="tv-btn" id="btn-mode-pct" title="Afficher la performance en % (Base 100)">%</button>
+        <button type="button" class="tv-btn" id="btn-reset-zoom" title="Réinitialiser le zoom"><i class="fa-solid fa-expand"></i></button>
+        <button type="button" class="tv-btn" id="btn-fullscreen" title="Mode Plein Écran"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></button>
+    </div>
+
+    <div class="tv-corps">
+        <aside class="tv-leftbar" id="tv-draw-tools" aria-label="Outils de dessin">
+            <button type="button" class="tv-tool actif" data-tool="cursor" title="Curseur &amp; déplacement">
+                <i class="fa-solid fa-arrow-pointer"></i>
+            </button>
+            <button type="button" class="tv-tool" id="btn-magnet" title="Aimant : aimanter aux extrêmes des bougies">
+                <i class="fa-solid fa-magnet"></i>
+            </button>
+            <span style="width:22px;height:1px;background:var(--border);margin:2px 0;"></span>
+            <button type="button" class="tv-tool" data-tool="trendline" title="Droite de tendance (2 clics)">
+                <i class="fa-solid fa-slash"></i>
+            </button>
+            <button type="button" class="tv-tool" data-tool="channel" title="Canal oblique parallèle (3 clics)">
+                <i class="fa-solid fa-grip-lines"></i>
+            </button>
+            <button type="button" class="tv-tool" data-tool="hline" title="Support / Résistance horizontal (1 clic)">
+                <i class="fa-solid fa-minus"></i>
+            </button>
+            <button type="button" class="tv-tool" data-tool="fib" title="Retracements de Fibonacci (2 clics)">
+                <i class="fa-solid fa-align-justify"></i>
+            </button>
+            <button type="button" class="tv-tool" data-tool="measure" title="Règle de mesure (2 clics ou Shift+Clic)">
+                <i class="fa-solid fa-ruler-combined"></i>
+            </button>
+            <button type="button" class="tv-tool" data-tool="long" title="Simulateur Position Longue R/R (1 clic)">
+                <i class="fa-solid fa-arrow-trend-up" style="color:var(--up)"></i>
+            </button>
+            <button type="button" class="tv-tool" data-tool="short" title="Simulateur Position Courte R/R (1 clic)">
+                <i class="fa-solid fa-arrow-trend-down" style="color:var(--down)"></i>
+            </button>
+            <span style="width:22px;height:1px;background:var(--border);margin:2px 0;"></span>
+            <button type="button" class="tv-tool" id="btn-undo-draw" title="Annuler le dernier dessin">
+                <i class="fa-solid fa-rotate-left"></i>
+            </button>
+            <button type="button" class="tv-tool" id="btn-clear-draw" title="Effacer tous les dessins">
+                <i class="fa-solid fa-trash-can"></i>
+            </button>
+        </aside>
+
+        <div class="tv-canvas-wrap">
+            <div class="tv-ohlc-hud" id="tv-ohlc-hud">
+                <span class="tv-hud-ticker" id="hud-ticker">{{ ticker }}</span>
+                <span id="hud-date" style="color:var(--muted)">—</span>
+                <span><span class="tv-hud-lbl">O</span><span id="hud-o">—</span></span>
+                <span><span class="tv-hud-lbl">H</span><span id="hud-h">—</span></span>
+                <span><span class="tv-hud-lbl">B</span><span id="hud-l">—</span></span>
+                <span><span class="tv-hud-lbl">C</span><span id="hud-c">—</span></span>
+                <span id="hud-chg">—</span>
+                <span><span class="tv-hud-lbl">Vol</span><span id="hud-v">—</span></span>
+            </div>
+            <div class="tv-hint-bar" id="tv-hint-bar"></div>
+            <div class="tv-rr-bar" id="tv-rr-bar">
+                <span id="rr-mode-lbl" style="font-weight:600">Position Longue</span>
+                <label>Stop % <input type="number" id="inp-rr-sl" value="3" step="0.5" min="0.2"></label>
+                <label>Objectif % <input type="number" id="inp-rr-tp" value="6" step="0.5" min="0.2"></label>
+                <span id="rr-ratio-lbl" style="color:var(--accent);font-weight:600">R/R 2.0</span>
+                <span style="color:var(--muted)">— Cliquez sur un prix</span>
+            </div>
+            <div class="tv-loader" id="tv-loader">
+                <i class="fa-solid fa-circle-notch fa-spin"></i><span>Chargement des données de marché…</span>
+            </div>
+            <div id="tq-chart"></div>
+        </div>
+    </div>
+</div>
+<script src="/static/chart_studio.js"></script>
+</body>
+</html>

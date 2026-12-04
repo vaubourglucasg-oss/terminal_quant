@@ -19,7 +19,7 @@ from app.engine.fetcher import (analyser_tendances_macro, charger_lot_du_cache, 
                                 cle_hypotheses)
 from app.engine.scoring import calculer_scores, normaliser_reglages
 from app.engine.journal import journaliser_scan
-from app.engine.graphiques import generer_graphique, PERIODES_VALIDES
+from app.engine.graphiques import obtenir_donnees_graphique, PERIODES_VALIDES, LABELS_PERIODES
 from app.api.auth_routes import require_admin, get_current_user
 from app.engine.sentiment import analyser_actualites
 from app.engine.auth import obtenir_preferences, sauvegarder_preferences, a_acces_pro
@@ -347,17 +347,38 @@ async def titre_isole(ticker: str):
     return ligne
 
 
-@router.get("/graph/{ticker}")
-async def graphique(ticker: str, periode: str = "1y"):
+@router.get("/api/graph-data/{ticker}")
+async def api_graph_data(ticker: str, periode: str = "1y", compare: str = ""):
     if not RE_TICKER.match(ticker):
         raise HTTPException(status_code=400, detail="Ticker invalide")
     if periode not in PERIODES_VALIDES:
         periode = "1y"
-    chemin = await asyncio.to_thread(generer_graphique, ticker, periode)
-    if chemin and os.path.exists(chemin):
-        return FileResponse(chemin, headers=SANS_CACHE)
-    return HTMLResponse("<p style='font-family:sans-serif;padding:1rem'>Graphique indisponible pour ce titre.</p>", status_code=404)
+    compare_clean = compare.strip().upper()
+    if compare_clean and not RE_TICKER.match(compare_clean):
+        raise HTTPException(status_code=400, detail="Ticker de comparaison invalide")
 
+    data = await asyncio.to_thread(obtenir_donnees_graphique, ticker, periode, compare_clean)
+    if not data:
+        raise HTTPException(status_code=404, detail="Données graphiques indisponibles pour ce titre.")
+    return JSONResponse(content=json_safe(data), headers=SANS_CACHE)
+
+
+@router.get("/graph/{ticker}", response_class=HTMLResponse)
+async def graphique(request: Request, ticker: str, periode: str = "1y"):
+    if not RE_TICKER.match(ticker):
+        raise HTTPException(status_code=400, detail="Ticker invalide")
+    if periode not in PERIODES_VALIDES:
+        periode = "1y"
+    return templates.TemplateResponse(
+        request=request,
+        name="chart.html",
+        context={
+            "ticker": ticker.upper(),
+            "periode": periode,
+            "periodes": LABELS_PERIODES,
+        },
+        headers=SANS_CACHE,
+    )
 
 @router.get("/api/search/catalog")
 async def api_search_catalog(request: Request):
