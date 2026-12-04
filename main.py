@@ -3,10 +3,11 @@ try:
 
     _orig_get_logger = _otel_logs.get_logger
 
-    def _compat_get_logger(name, version=None, schema_url=None, **kwargs):
+    def _compat_get_logger(*args, **kwargs):
         try:
-            return _orig_get_logger(name, version, schema_url, **kwargs)
+            return _orig_get_logger(*args, **kwargs)
         except TypeError:
+            name = args[0] if args else kwargs.get("name", "fastapi")
             return _orig_get_logger(name)
 
     _otel_logs.get_logger = _compat_get_logger
