@@ -1,3 +1,25 @@
+try:
+    import opentelemetry._logs as _otel_logs
+
+    _orig_get_logger = _otel_logs.get_logger
+
+    def _compat_get_logger(name, version=None, schema_url=None, **kwargs):
+        try:
+            return _orig_get_logger(name, version, schema_url, **kwargs)
+        except TypeError:
+            try:
+                return _orig_get_logger(
+                    name,
+                    instrumenting_library_version=version,
+                    schema_url=schema_url,
+                    **kwargs,
+                )
+            except TypeError:
+                return _orig_get_logger(name, **kwargs)
+
+    _otel_logs.get_logger = _compat_get_logger
+except Exception:
+    pass
 import os
 import secrets
 from pathlib import Path
