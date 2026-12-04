@@ -7,15 +7,7 @@ try:
         try:
             return _orig_get_logger(name, version, schema_url, **kwargs)
         except TypeError:
-            try:
-                return _orig_get_logger(
-                    name,
-                    instrumenting_library_version=version,
-                    schema_url=schema_url,
-                    **kwargs,
-                )
-            except TypeError:
-                return _orig_get_logger(name, **kwargs)
+            return _orig_get_logger(name)
 
     _otel_logs.get_logger = _compat_get_logger
 except Exception:

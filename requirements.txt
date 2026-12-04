@@ -13,4 +13,5 @@ itsdangerous
 python-multipart
 tzdata
 apscheduler>=3.10.0
-
+opentelemetry-api>=1.30.0
+opentelemetry-sdk>=1.30.0
