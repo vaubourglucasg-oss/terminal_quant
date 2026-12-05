@@ -1,4 +1,4 @@
-/* assistant.js — QCM Multi-Critères, Impact Macro & Robot Actu IA */
+/* assistant.js — QCM Multi-Critères (Cache Global), Impact Macro & Robot Actu IA */
 $(function () {
   const Q = window.Quant;
   if (!Q) return;
@@ -38,6 +38,7 @@ $(function () {
     fractions_actions: false,
     horizon: 'long',
     style: 'equilibre',
+    portee: 'global',
     zones: ['Toutes'],
     cap_taille: 'toutes',
     secteurs_inclus: ['Tous'],
@@ -140,6 +141,12 @@ $(function () {
       case 2:
         return `
           <div class="asst-grid">
+            <label class="prm-champ"><span>Périmètre de recherche</span>
+              <select id="q-portee">
+                <option value="global" ${etatQcm.portee === 'global' ? 'selected' : ''}>Monde entier (tous les indices en cache)</option>
+                <option value="indice_actuel" ${etatQcm.portee === 'indice_actuel' ? 'selected' : ''}>Uniquement l'indice ouvert à l'écran</option>
+              </select>
+            </label>
             <label class="prm-champ"><span>Zone géographique</span>
               <select id="q-zone">
                 ${['Toutes', 'Europe', 'Amérique du Nord', 'Asie-Pacifique'].map(z =>
@@ -242,7 +249,7 @@ $(function () {
             <span>Écarter les sociétés publiant leurs résultats trimestriels dans moins de 10 jours</span>
           </label>
           <p class="prm-note" style="margin-top:10px;">
-            Le moteur va analyser l'ensemble des titres en cache, appliquer vos contraintes macro et bilancielles, puis dimensionner la taille exacte de position.
+            Le moteur va analyser ${etatQcm.portee === 'global' ? 'l\'ensemble des indices en cache' : 'l\'indice ouvert à l\'écran'}, appliquer vos contraintes macro et bilancielles, puis dimensionner la taille exacte de position.
           </p>`;
 
       default:
@@ -261,6 +268,7 @@ $(function () {
       etatQcm.horizon = $('#q-horizon').val() || 'long';
       etatQcm.style = $('#q-style').val() || 'equilibre';
     } else if (etape === 2) {
+      etatQcm.portee = $('#q-portee').val() || 'global';
       etatQcm.zones = [$('#q-zone').val() || 'Toutes'];
       etatQcm.cap_taille = $('#q-cap').val() || 'toutes';
       etatQcm.secteurs_exclus = $('.q-sec-exclu:checked').map((_, el) => el.value).get();
@@ -314,16 +322,19 @@ $(function () {
   async function lancerAnalyse() {
     sauvegarderEtapeCourante();
     const btn = $('#asst-run').prop('disabled', true).text('Analyse en cours…');
-    $('#asst-status').text('1/3 Sélection mathématique · 2/3 Impact macro · 3/3 Robot actualités IA…');
+    const libelleUnivers = etatQcm.portee === 'global' ? 'cache mondial' : 'indice ouvert';
+    $('#asst-status').text(`1/3 Sélection mathématique (${libelleUnivers}) · 2/3 Impact macro · 3/3 Robot actualités IA…`);
 
     try {
+      const lignesEnvoyees = etatQcm.portee === 'indice_actuel' ? Object.values(Q.donnees || {}) : [];
       const resp = await fetch('/api/assistant/analyser', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           qcm: etatQcm,
+          portee: etatQcm.portee,
           macro_items: lireMacroSession(),
-          lignes: Object.values(Q.donnees || {})
+          lignes: lignesEnvoyees
         })
       });
       const data = await resp.json();
