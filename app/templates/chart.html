@@ -70,7 +70,7 @@
         .tv-dropdown { position: relative; }
         .tv-menu {
             display: none; position: absolute; top: calc(100% + 4px); left: 0;
-            min-width: 250px; max-height: 400px; overflow-y: auto;
+            min-width: 330px; max-height: 70vh; overflow-y: auto;
             background: var(--bg-elev); border: 1px solid var(--border);
             border-radius: 6px; padding: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
             z-index: 100;
@@ -85,7 +85,14 @@
             padding: 5px 8px; border-radius: 4px; cursor: pointer; font-size: 12px;
         }
         .tv-check:hover { background: var(--bg-hover); }
-        .tv-check input { accent-color: var(--accent); cursor: pointer; }
+        .tv-check input { accent-color: var(--accent); cursor: pointer; flex-shrink: 0; margin-left: 10px; }
+        .tv-check > span { display: flex; flex-direction: column; gap: 1px; }
+        .tv-check small { color: var(--muted); font-size: 10.5px; font-weight: 400; line-height: 1.3; }
+        .tv-cmp-box select {
+            flex: 1; background: var(--bg); color: var(--text);
+            border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; font-size: 11.5px;
+        }
+        .tv-note { padding: 2px 8px 6px; color: var(--muted); font-size: 10.5px; line-height: 1.35; }
         .tv-cmp-box { display: flex; gap: 4px; padding: 6px 8px; }
         .tv-cmp-box input {
             flex: 1; background: var(--bg); color: var(--text);
@@ -110,17 +117,40 @@
         html.light .tv-tool.actif {
             background: rgba(13, 91, 124, 0.12); border-color: var(--marine); color: var(--marine);
         }
-        .tv-canvas-wrap { flex: 1; position: relative; min-width: 0; min-height: 0; }
-        #tq-chart { width: 100%; height: 100%; }
+        .tv-canvas-wrap { flex: 1; position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+        #tq-chart { width: 100%; flex: 1; min-height: 0; }
         .tv-ohlc-hud {
-            position: absolute; top: 6px; left: 10px; z-index: 12;
-            display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-            padding: 4px 9px; border-radius: 4px;
-            background: rgba(26, 26, 24, 0.80); backdrop-filter: blur(4px);
-            border: 1px solid var(--border); pointer-events: none;
-            font-variant-numeric: tabular-nums; font-size: 11.5px;
+            display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+            padding: 6px 12px; flex-shrink: 0;
+            background: var(--bg); border-bottom: 1px solid var(--border);
+            font-variant-numeric: tabular-nums; font-size: 12px;
         }
-        html.light .tv-ohlc-hud { background: rgba(255, 255, 255, 0.88); }
+        .tv-perf { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .tv-perf-lbl { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+        .tv-perf-chip {
+            display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px;
+            border-radius: 999px; border: 1px solid var(--border); background: var(--bg-elev);
+            font-size: 11.5px; cursor: help;
+        }
+        .tv-perf-chip .sw { width: 14px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+        .tv-reading {
+            display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px; flex-shrink: 0;
+            background: var(--bg); border-bottom: 1px solid var(--border);
+        }
+        .tv-reading.cache { display: none; }
+        .tv-chip {
+            display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px;
+            border-radius: 999px; border: 1px solid var(--border); background: var(--bg-elev);
+            font-size: 11.5px; cursor: help; line-height: 1.3;
+        }
+        .tv-chip::before {
+            content: ""; width: 8px; height: 8px; border-radius: 50%;
+            background: var(--muted); flex-shrink: 0;
+        }
+        .tv-chip.up::before { background: var(--up); }
+        .tv-chip.down::before { background: var(--down); }
+        .tv-chip.warn::before { background: var(--accent); }
+        .tv-chip b { font-weight: 600; }
         .tv-hud-ticker { font-weight: 700; color: var(--accent); }
         html.light .tv-hud-ticker { color: var(--marine); }
         .tv-hud-lbl { color: var(--muted); margin-right: 2px; }
@@ -182,22 +212,22 @@
                 <i class="fa-solid fa-wave-square"></i><span>Indicateurs</span><i class="fa-solid fa-chevron-down" style="font-size:9px"></i>
             </button>
             <div class="tv-menu">
-                <div class="tv-menu-titre">Moyennes Mobiles Simples</div>
-                <label class="tv-check"><span>SMA 20</span><input type="checkbox" data-ind="sma20"></label>
-                <label class="tv-check"><span>SMA 50 (Golden/Death Cross)</span><input type="checkbox" data-ind="sma50" checked></label>
-                <label class="tv-check"><span>SMA 200 (Tendance longue)</span><input type="checkbox" data-ind="sma200" checked></label>
-                <div class="tv-menu-titre">Moyennes Exponentielles</div>
-                <label class="tv-check"><span>EMA 9</span><input type="checkbox" data-ind="ema9"></label>
-                <label class="tv-check"><span>EMA 21</span><input type="checkbox" data-ind="ema21"></label>
-                <label class="tv-check"><span>EMA 50</span><input type="checkbox" data-ind="ema50"></label>
-                <div class="tv-menu-titre">Volatilité &amp; Canaux</div>
-                <label class="tv-check"><span>Bandes de Bollinger (20, 2)</span><input type="checkbox" data-ind="bollinger" checked></label>
-                <label class="tv-check"><span>Nuage Ichimoku</span><input type="checkbox" data-ind="ichimoku"></label>
-                <label class="tv-check"><span>VWAP</span><input type="checkbox" data-ind="vwap"></label>
-                <label class="tv-check"><span>Supertrend (ATR 10, 3)</span><input type="checkbox" data-ind="supertrend"></label>
+                <div class="tv-menu-titre">Tendance : moyennes mobiles simples</div>
+                <label class="tv-check"><span>SMA 20<small>Moyenne des 20 dernières périodes : tendance court terme.</small></span><input type="checkbox" data-ind="sma20"></label>
+                <label class="tv-check"><span>SMA 50 (Golden / Death Cross)<small>Tendance moyen terme. Quand elle croise la SMA 200 vers le haut : Golden Cross (haussier), vers le bas : Death Cross.</small></span><input type="checkbox" data-ind="sma50" checked></label>
+                <label class="tv-check"><span>SMA 200 (tendance de fond)<small>Prix au-dessus = marché plutôt haussier ; en dessous = plutôt baissier.</small></span><input type="checkbox" data-ind="sma200" checked></label>
+                <div class="tv-menu-titre">Tendance : moyennes exponentielles (plus réactives)</div>
+                <label class="tv-check"><span>EMA 9<small>Très réactive aux derniers prix.</small></span><input type="checkbox" data-ind="ema9"></label>
+                <label class="tv-check"><span>EMA 21<small>Réactivité intermédiaire (environ un mois de bourse).</small></span><input type="checkbox" data-ind="ema21"></label>
+                <label class="tv-check"><span>EMA 50<small>Version réactive de la SMA 50.</small></span><input type="checkbox" data-ind="ema50"></label>
+                <div class="tv-menu-titre">Volatilité &amp; canaux</div>
+                <label class="tv-check"><span>Bandes de Bollinger (20, 2)<small>Canal de volatilité : un prix qui sort de la bande est un mouvement inhabituel.</small></span><input type="checkbox" data-ind="bollinger"></label>
+                <label class="tv-check"><span>Nuage Ichimoku<small>Zone de support / résistance : nuage vert = haussier, rouge = baissier.</small></span><input type="checkbox" data-ind="ichimoku"></label>
+                <label class="tv-check"><span>VWAP<small>Prix moyen pondéré par les volumes sur la période affichée.</small></span><input type="checkbox" data-ind="vwap"></label>
+                <label class="tv-check"><span>Supertrend (ATR 10, 3)<small>Ligne qui suit la tendance : verte = haussier, rouge = baissier.</small></span><input type="checkbox" data-ind="supertrend"></label>
                 <div class="tv-menu-titre">Volumes</div>
-                <label class="tv-check"><span>Histogramme Volume + MM20</span><input type="checkbox" data-ind="volume" checked></label>
-                <label class="tv-check"><span>Profil de Volume (VPVR / POC)</span><input type="checkbox" data-ind="vpvr"></label>
+                <label class="tv-check"><span>Volume + moyenne 20<small>Quantité échangée. Barre verte = séance haussière, rouge = baissière.</small></span><input type="checkbox" data-ind="volume" checked></label>
+                <label class="tv-check"><span>Profil de volume (VPVR / POC)<small>Prix où le plus de titres ont été échangés (POC = niveau le plus fréquenté).</small></span><input type="checkbox" data-ind="vpvr"></label>
             </div>
         </div>
 
@@ -206,13 +236,13 @@
                 <i class="fa-solid fa-sliders"></i><span>Oscillateurs</span><i class="fa-solid fa-chevron-down" style="font-size:9px"></i>
             </button>
             <div class="tv-menu">
-                <div class="tv-menu-titre">Panneaux synchronisés</div>
-                <label class="tv-check"><span>RSI (14) — Surachat / Survente</span><input type="checkbox" data-osc="rsi" checked></label>
-                <label class="tv-check"><span>MACD (12, 26, 9)</span><input type="checkbox" data-osc="macd" checked></label>
-                <label class="tv-check"><span>Stochastique (%K / %D)</span><input type="checkbox" data-osc="stoch"></label>
-                <label class="tv-check"><span>ATR (14) — Volatilité</span><input type="checkbox" data-osc="atr"></label>
-                <label class="tv-check"><span>OBV — On-Balance Volume</span><input type="checkbox" data-osc="obv"></label>
-                <label class="tv-check"><span>ADX (14) — Force tendance</span><input type="checkbox" data-osc="adx"></label>
+                <div class="tv-menu-titre">Panneaux sous le prix</div>
+                <label class="tv-check"><span>RSI (14)<small>Au-dessus de 70 : surachat (risque de repli). Sous 30 : survente (rebond possible).</small></span><input type="checkbox" data-osc="rsi" checked></label>
+                <label class="tv-check"><span>MACD (12, 26, 9)<small>Mesure l'élan : barres vertes = élan haussier, rouges = élan baissier.</small></span><input type="checkbox" data-osc="macd" checked></label>
+                <label class="tv-check"><span>Stochastique (%K / %D)<small>Position du cours dans sa fourchette récente. Au-dessus de 80 : haut ; sous 20 : bas.</small></span><input type="checkbox" data-osc="stoch"></label>
+                <label class="tv-check"><span>ATR (14) : volatilité<small>Amplitude moyenne d'une séance. Sert à placer un stop.</small></span><input type="checkbox" data-osc="atr"></label>
+                <label class="tv-check"><span>OBV (On-Balance Volume)<small>Cumul des volumes : s'il monte, les achats dominent.</small></span><input type="checkbox" data-osc="obv"></label>
+                <label class="tv-check"><span>ADX (14) : force de la tendance<small>Sous 20 : pas de tendance. Au-dessus de 25 : tendance installée (haussière ou baissière).</small></span><input type="checkbox" data-osc="adx"></label>
             </div>
         </div>
 
@@ -221,21 +251,25 @@
                 <i class="fa-solid fa-layer-group"></i><span>Repères &amp; Comparer</span><i class="fa-solid fa-chevron-down" style="font-size:9px"></i>
             </button>
             <div class="tv-menu">
-                <div class="tv-menu-titre">Surcouches quantitatives</div>
-                <label class="tv-check"><span>Valorisation DCF (Bear/Base/Bull)</span><input type="checkbox" data-ovl="dcf"></label>
-                <label class="tv-check"><span>Plus Haut / Plus Bas 52 sem.</span><input type="checkbox" data-ovl="w52"></label>
-                <label class="tv-check"><span>Agenda (Résultats &amp; Dividendes)</span><input type="checkbox" data-ovl="events" checked></label>
-                <div class="tv-menu-titre">Comparer (Base 100 %)</div>
+                <div class="tv-menu-titre">Repères sur le prix</div>
+                <label class="tv-check"><span>Valeur estimée (DCF : Bear / Base / Bull)<small>Prix « juste » selon 3 scénarios : prudent, central, optimiste.</small></span><input type="checkbox" data-ovl="dcf"></label>
+                <label class="tv-check"><span>Plus haut / plus bas 52 semaines<small>Les extrêmes de la dernière année.</small></span><input type="checkbox" data-ovl="w52"></label>
+                <label class="tv-check"><span>Agenda (résultats &amp; dividendes)<small>Pastilles R (publication de résultats) et D (dividende).</small></span><input type="checkbox" data-ovl="events" checked></label>
+                <div class="tv-menu-titre">Comparer à un indice ou à une action</div>
                 <div style="padding: 2px 8px 4px;">
                     <button type="button" class="tv-btn" id="btn-cmp-bench" style="width:100%;justify-content:center;border-color:var(--border);">
                         Indice de référence
                     </button>
                 </div>
                 <div class="tv-cmp-box">
-                    <input type="text" id="inp-cmp-ticker" placeholder="Ex: MSFT, AIR.PA">
-                    <button type="button" class="tv-btn actif" id="btn-cmp-apply">OK</button>
-                    <button type="button" class="tv-btn" id="btn-cmp-clear" title="Retirer comparaison">×</button>
+                    <select id="sel-cmp-index" aria-label="Choisir un autre indice"><option value="">Autre indice…</option></select>
                 </div>
+                <div class="tv-cmp-box">
+                    <input type="text" id="inp-cmp-ticker" placeholder="Ou une action : MSFT, AIR.PA">
+                    <button type="button" class="tv-btn actif" id="btn-cmp-apply">OK</button>
+                    <button type="button" class="tv-btn" id="btn-cmp-clear" title="Retirer la comparaison">×</button>
+                </div>
+                <div class="tv-note">La courbe comparée est ramenée au même point de départ que le titre : si elle finit au-dessus, le titre a fait moins bien qu'elle sur la période.</div>
             </div>
         </div>
 
@@ -243,7 +277,9 @@
 
         <button type="button" class="tv-btn" id="btn-scale-log" title="Basculer échelle Logarithmique / Linéaire">Log</button>
         <button type="button" class="tv-btn" id="btn-mode-pct" title="Afficher la performance en % (Base 100)">%</button>
+        <button type="button" class="tv-btn" id="btn-auto-y" title="Échelle automatique : l'axe des prix s'ajuste à la zone visible quand vous zoomez ou faites défiler">Auto</button>
         <button type="button" class="tv-btn" id="btn-reset-zoom" title="Réinitialiser le zoom"><i class="fa-solid fa-expand"></i></button>
+        <button type="button" class="tv-btn" id="btn-reading" title="Afficher / masquer la lecture rapide (résumé en langage simple)"><i class="fa-solid fa-lightbulb"></i><span>Lecture</span></button>
         <button type="button" class="tv-btn" id="btn-fullscreen" title="Mode Plein Écran"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></button>
     </div>
 
@@ -296,7 +332,9 @@
                 <span><span class="tv-hud-lbl">C</span><span id="hud-c">—</span></span>
                 <span id="hud-chg">—</span>
                 <span><span class="tv-hud-lbl">Vol</span><span id="hud-v">—</span></span>
+                <div class="tv-perf" id="tv-perf"></div>
             </div>
+            <div class="tv-reading" id="tv-reading" aria-label="Lecture rapide du graphique"></div>
             <div class="tv-hint-bar" id="tv-hint-bar"></div>
             <div class="tv-rr-bar" id="tv-rr-bar">
                 <span id="rr-mode-lbl" style="font-weight:600">Position Longue</span>
@@ -314,4 +352,4 @@
 </div>
 <script src="/static/chart_studio.js"></script>
 </body>
-</html>
+</html>

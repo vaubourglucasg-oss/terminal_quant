@@ -6,8 +6,10 @@ import glob
 import json
 import math
 import os
+import re
 import sqlite3
 import time
+import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -71,6 +73,65 @@ INDICES_BENCHMARKS = {
 HAUSSE, BAISSE = "#1FA37A", "#D4455A"
 
 
+# ---------------------------------------------------------------------------
+# Résolution automatique de l'indice de référence (S&P 500, CAC 40, DAX…)
+# ---------------------------------------------------------------------------
+def _norm_nom(txt: Any) -> str:
+    """Normalise un nom d'indice : minuscules, sans accents ni ponctuation ('S&P 500' -> 'sp500')."""
+    brut = unicodedata.normalize("NFKD", str(txt or "")).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]", "", brut.lower())
+
+
+_NOMS_PAR_TICKER = {tk: nom for tk, nom in INDICES_BENCHMARKS.values()}
+
+_INDEX_NORM: Dict[str, str] = {}
+for _cle, (_tk, _lbl) in INDICES_BENCHMARKS.items():
+    _INDEX_NORM[_norm_nom(_cle)] = _cle
+    _INDEX_NORM.setdefault(_norm_nom(_lbl), _cle)
+for _alias, _cle in {
+    "spx": "SP 500", "gspc": "SP 500", "standardpoors500": "SP 500",
+    "nasdaq": "NASDAQ 100", "ndx": "NASDAQ 100",
+    "dow": "Dow Jones", "djia": "Dow Jones",
+    "tsx": "TSX 60", "cac": "CAC 40", "dax": "DAX 40", "eurostoxx": "Euro Stoxx 50",
+    "ibex": "Ibex 35", "aex": "AEX Pays-Bas", "smi": "SMI Suisse", "nikkei": "Nikkei 225",
+    "hangseng": "Hang Seng", "nifty": "Nifty 50", "ibovespa": "Bovespa",
+}.items():
+    _INDEX_NORM.setdefault(_alias, _cle)
+
+# Repli quand l'indice d'appartenance est inconnu : on déduit la place boursière du suffixe Yahoo
+_SUFFIXES_INDICE = {
+    ".PA": "CAC 40", ".DE": "DAX 40", ".L": "FTSE 100", ".MI": "FTSE MIB", ".AS": "AEX Pays-Bas",
+    ".BR": "BEL 20", ".MC": "Ibex 35", ".SW": "SMI Suisse", ".ST": "OMXS30", ".T": "Nikkei 225",
+    ".HK": "Hang Seng", ".SS": "CSI 300", ".SZ": "CSI 300", ".AX": "ASX 200", ".NS": "Nifty 50",
+    ".BO": "Nifty 50", ".SA": "Bovespa", ".TO": "TSX 60", ".V": "TSX 60",
+}
+
+
+def _cle_indice(indice_nom: str) -> Optional[str]:
+    n = _norm_nom(indice_nom)
+    if not n:
+        return None
+    if n in _INDEX_NORM:
+        return _INDEX_NORM[n]
+    meilleur: Optional[Tuple[str, str]] = None
+    for cle_norm, cle in _INDEX_NORM.items():
+        if len(cle_norm) >= 4 and cle_norm in n and (meilleur is None or len(cle_norm) > len(meilleur[0])):
+            meilleur = (cle_norm, cle)
+    return meilleur[1] if meilleur else None
+
+
+def _resoudre_benchmark(indice_nom: str, ticker_symbol: str) -> Tuple[str, str]:
+    """Indice de référence du titre : d'abord l'indice d'où il vient, sinon sa place boursière, sinon le S&P 500."""
+    cle = _cle_indice(indice_nom)
+    if not cle:
+        tk = (ticker_symbol or "").upper()
+        for suffixe, k in _SUFFIXES_INDICE.items():
+            if tk.endswith(suffixe):
+                cle = k
+                break
+    return INDICES_BENCHMARKS.get(cle or "SP 500", INDICES_BENCHMARKS["SP 500"])
+
+
 def _fichier(ticker_symbol: str, periode: str = "1y") -> str:
     safe_ticker = ticker_symbol.replace("/", "_")
     return os.path.join(dossier_graphs, f"graph_{safe_ticker}_{periode}.html")
@@ -79,7 +140,7 @@ def _fichier(ticker_symbol: str, periode: str = "1y") -> str:
 def _fichier_json(ticker_symbol: str, periode: str = "1y", compare: str = "") -> str:
     safe_ticker = ticker_symbol.replace("/", "_")
     safe_cmp = compare.replace("/", "_") if compare else "none"
-    return os.path.join(dossier_graphs, f"data_{safe_ticker}_{periode}_{safe_cmp}.json")
+    return os.path.join(dossier_graphs, f"data2_{safe_ticker}_{periode}_{safe_cmp}.json")
 
 
 def _serie_propre(s: pd.Series, dec: int = 4) -> List[Optional[float]]:
@@ -437,7 +498,9 @@ def obtenir_donnees_graphique(
     # Données fondamentales & calendrier depuis SQLite
     meta_cache = _lire_infos_cache_sqlite(ticker_symbol)
     indice_nom = str(meta_cache.get("indice") or "")
-    bench_defaut = INDICES_BENCHMARKS.get(indice_nom, ("^GSPC", "S&P 500"))
+    bench_defaut = _resoudre_benchmark(indice_nom, ticker_symbol)
+    # "AUTO" = indice d'appartenance du titre (S&P 500 pour un titre du S&P 500, CAC 40 pour le CAC 40…)
+    compare_resolu = bench_defaut[0] if compare_clean in ("AUTO", "__AUTO__") else compare_clean
 
     # Événements calendrier (historique dividendes yfinance + prochaines dates SQLite)
     evenements: List[Dict[str, Any]] = []
@@ -469,10 +532,10 @@ def obtenir_donnees_graphique(
 
     # Comparaison indice / concurrent si demandée
     bench_data = None
-    if compare_clean:
-        bench_data = _recuperer_benchmark(compare_clean, periode, d.index)
+    if compare_resolu and compare_resolu != ticker_symbol.upper():
+        bench_data = _recuperer_benchmark(compare_resolu, periode, d.index)
         if bench_data:
-            bench_data["nom"] = bench_defaut[1] if compare_clean == bench_defaut[0] else compare_clean
+            bench_data["nom"] = _NOMS_PAR_TICKER.get(compare_resolu, compare_resolu)
 
     payload: Dict[str, Any] = {
         "ticker": ticker_symbol.upper(),
@@ -481,6 +544,8 @@ def obtenir_donnees_graphique(
         "periode": periode,
         "label_periode": LABELS_PERIODES.get(periode, periode),
         "benchmark_defaut": {"ticker": bench_defaut[0], "nom": bench_defaut[1]},
+        "benchmarks_dispo": [{"ticker": tk, "nom": nom} for tk, nom in INDICES_BENCHMARKS.values()],
+        "indice_nom": indice_nom,
         "benchmark": bench_data,
         "dates": dates_str,
         "ohlcv": {
