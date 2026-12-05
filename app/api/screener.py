@@ -333,8 +333,11 @@ async def vider_le_cache(user: dict = Depends(require_admin)):
 async def detail_actualites(ticker: str):
     if not RE_TICKER.match(ticker):
         raise HTTPException(status_code=400, detail="Ticker invalide")
-    return await asyncio.to_thread(analyser_actualites, ticker)
-
+    tk = ticker.upper()
+    ligne = await asyncio.to_thread(charger_du_cache, tk, None, 4.0, True)
+    nom_entreprise = (ligne or {}).get("nom", "")
+    rapport = await asyncio.to_thread(analyser_actualites, tk, nom_entreprise)
+    return JSONResponse(content=json_safe(rapport), headers=SANS_CACHE)
 
 @router.get("/api/titre/{ticker}")
 async def titre_isole(ticker: str):

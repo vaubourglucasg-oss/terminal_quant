@@ -854,14 +854,70 @@ $(function () {
       container.find('.periode-btn[data-periode="1y"]').addClass('actif');
       chargerGraphiqueIframe(container, tk, '1y');
     } else {
-      const cible = zone.find('.actus').text('Chargement…');
-      fetch(`/api/detail/${encodeURIComponent(tk)}`).then(r => r.json()).then(d => {
-        const note = vide(d.score) ? '' : ` <small>(polarité ${fmt(d.score, 2)}, indicatif)</small>`;
-        cible.html(`Sentiment des derniers titres : <strong>${esc(d.etiquette)}</strong>${note}`
-          + (d.titres.length ? '<ul>' + d.titres.map(t => `<li>${esc(t)}</li>`).join('') + '</ul>' : ''));
-      }).catch(() => cible.text('Actualités indisponibles.'));
+      const cible = zone.find('.actus').html('<span class="discret">Analyse sémantique des actualités en cours…</span>');
+      fetch(`/api/detail/${encodeURIComponent(tk)}`, { cache: 'no-store' })
+        .then(r => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        })
+        .then(d => {
+          const articles = Array.isArray(d.articles) ? d.articles : [];
+          const scoreVal = !vide(d.score) ? Number(d.score) : null;
+          const clsScore = scoreVal === null ? '' : (scoreVal >= 60 ? 'pos' : (scoreVal <= 40 ? 'neg' : ''));
+          const noteHtml = scoreVal !== null
+            ? ` <span class="${clsScore}" style="font-weight:600;">(${scoreVal}/100)</span>`
+            : '';
+          const verdictTxt = d.verdict || d.etiquette || 'Neutre';
+          const syntheseHtml = d.synthese
+            ? `<div class="discret" style="margin-top:4px; font-size:0.88rem;">${esc(d.synthese)}</div>`
+            : '';
+
+          if (!articles.length) {
+            cible.html(
+              `<div style="padding:8px 10px; border-left:3px solid var(--trait);">`
+              + `Sentiment : <strong>${esc(verdictTxt)}</strong>${noteHtml}`
+              + `${syntheseHtml || '<div class="discret" style="margin-top:4px;">Aucun article récent trouvé.</div>'}`
+              + `</div>`
+            );
+            return;
+          }
+
+          const listeHtml = articles.map(art => {
+            const scArt = !vide(art.score) ? Number(art.score) : null;
+            const clsArt = scArt === null ? '' : (scArt >= 60 ? 'pos' : (scArt <= 40 ? 'neg' : ''));
+            const metaParts = [
+              art.source || art.domaine ? esc(art.source || art.domaine) : '',
+              art.date ? esc(art.date) : '',
+              scArt !== null ? `<span class="${clsArt}">${scArt}/100</span>` : ''
+            ].filter(Boolean).join(' · ');
+
+            const hit = Array.isArray(art.hits) && art.hits.length ? art.hits[0] : null;
+            const extraitHtml = (hit && hit.extrait)
+              ? `<div class="discret" style="font-size:0.83rem; margin-top:2px;">« ${esc(hit.extrait)} »</div>`
+              : '';
+
+            return `<li style="padding:6px 0; border-bottom:1px solid var(--trait);">`
+              + `<div class="discret" style="font-size:0.8rem;">${metaParts}</div>`
+              + `<a href="${esc(art.url || '#')}" target="_blank" rel="noopener noreferrer" style="font-weight:600;">${esc(art.titre || 'Article')}</a>`
+              + extraitHtml
+              + `</li>`;
+          }).join('');
+
+          cible.html(
+            `<div style="padding:8px 10px; margin-bottom:8px; border-left:3px solid var(--marine); background:var(--surface);">`
+            + `Sentiment des derniers titres : <strong>${esc(verdictTxt)}</strong>${noteHtml}`
+            + syntheseHtml
+            + `</div>`
+            + `<ul style="list-style:none; padding:0; margin:0;">${listeHtml}</ul>`
+          );
+        })
+        .catch(err => {
+          console.error('Erreur chargement actualités :', err);
+          cible.text('Actualités indisponibles.');
+        });
     }
-  });
+    }
+  );
 
   function majResume() {
     const L = Object.values(donnees);
