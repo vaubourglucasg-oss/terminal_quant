@@ -1,120 +1,52 @@
 # app/routes/assistant.py
-import glob
-import json
-import os
-import sqlite3
-from typing import Any, Dict, List, Tuple
+import asyncio
+import time
+from typing import Any, Dict, List
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-from starlette.concurrency import run_in_threadpool
 
 from app.engine.allocator import executer_allocation
+from app.engine.fetcher import charger_tout_le_cache, json_safe
+
+try:
+    from app.routes.screener import _MACRO_CACHE, _recuperer_macro_direct
+except Exception:
+    _MACRO_CACHE = None
+    _recuperer_macro_direct = None
 
 router = APIRouter()
 
-TICKERS_MACRO_TEMOINS = {"^TNX", "^VIX", "^GSPC", "CL=F", "BZ=F", "GC=F", "EURUSD=X"}
 
-
-def _extraire_fiches_json(obj: Any) -> List[Dict[str, Any]]:
-    """Extrait les fiches actions depuis un objet JSON unitaire ou un bloc d'indice."""
-    fiches: List[Dict[str, Any]] = []
-    if isinstance(obj, dict):
-        if "ticker" in obj and "prix" in obj:
-            fiches.append(obj)
-        elif isinstance(obj.get("lignes"), list):
-            indice_parent = obj.get("indice")
-            for item in obj["lignes"]:
-                if isinstance(item, dict) and "ticker" in item and "prix" in item:
-                    fiche = dict(item)
-                    if indice_parent and not fiche.get("indice"):
-                        fiche["indice"] = indice_parent
-                    fiches.append(fiche)
-        elif isinstance(obj.get("donnees"), dict):
-            for item in obj["donnees"].values():
-                if isinstance(item, dict) and "ticker" in item and "prix" in item:
-                    fiches.append(item)
-    elif isinstance(obj, list):
-        for item in obj:
-            if isinstance(item, dict) and "ticker" in item and "prix" in item:
-                fiches.append(item)
-    return fiches
-
-
-def _extraire_macro_json(obj: Any) -> List[Dict[str, Any]]:
-    """Extrait la liste des indicateurs macroéconomiques si présente dans le cache."""
-    if isinstance(obj, dict) and isinstance(obj.get("items"), list):
-        items = obj["items"]
-        if any(
-            isinstance(it, dict) and str(it.get("ticker") or "").upper() in TICKERS_MACRO_TEMOINS
-            for it in items
-        ):
-            return items
-    return []
-
-
-def _charger_cache_global_sqlite(charger_titres: bool = True) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """Lit toutes les fiches titres et les données macro stockées dans les bases SQLite du projet."""
-    candidats_db = []
-    for motif in ("*.db", "**/*.db"):
-        candidats_db.extend(glob.glob(motif, recursive=True))
-
-    lignes: List[Dict[str, Any]] = []
-    macro_cache: List[Dict[str, Any]] = []
-
-    for chemin_db in sorted(set(candidats_db)):
-        if not os.path.isfile(chemin_db):
+def _normaliser_fiches_cache(actions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Garantit que chaque action du cache mondial possède un indice principal exploitable."""
+    univers: List[Dict[str, Any]] = []
+    for raw in actions or []:
+        if not isinstance(raw, dict) or not raw.get("ticker"):
             continue
-        try:
-            con = sqlite3.connect(chemin_db)
-            cur = con.cursor()
-            tables = [
-                r[0]
-                for r in cur.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table'"
-                ).fetchall()
-            ]
-            for tbl in tables:
-                cols_info = cur.execute(f'PRAGMA table_info("{tbl}")').fetchall()
-                cols_texte = [
-                    c[1] for c in cols_info
-                    if not c[2] or any(t in str(c[2]).upper() for t in ("TEXT", "CHAR", "CLOB"))
-                ]
-                for col in cols_texte:
-                    rows = cur.execute(f'SELECT "{col}" FROM "{tbl}" LIMIT 25000').fetchall()
-                    trouve_dans_col = 0
-                    for (brut,) in rows:
-                        if not isinstance(brut, str):
-                            continue
-                        s = brut.strip()
-                        if not (s.startswith("{") or s.startswith("[")):
-                            continue
-                        try:
-                            obj = json.loads(s)
-                        except json.JSONDecodeError:
-                            continue
+        fiche = dict(raw)
+        indices_liste = fiche.get("indices_liste") or ([fiche["indice"]] if fiche.get("indice") else [])
+        if indices_liste and not fiche.get("indice"):
+            fiche["indice"] = indices_liste[0]
+        univers.append(fiche)
+    return univers
 
-                        if charger_titres:
-                            ajouts = _extraire_fiches_json(obj)
-                            if ajouts:
-                                lignes.extend(ajouts)
-                                trouve_dans_col += len(ajouts)
-                                continue
 
-                        if not macro_cache:
-                            m_items = _extraire_macro_json(obj)
-                            if m_items:
-                                macro_cache = m_items
-
-                    if trouve_dans_col > 0:
-                        break
-            con.close()
-            if (charger_titres and lignes) or (not charger_titres and macro_cache):
-                break
-        except sqlite3.Error:
-            continue
-
-    return lignes, macro_cache
+async def _obtenir_macro_fallback() -> List[Dict[str, Any]]:
+    """Récupère les 49 indicateurs macro côté serveur si le navigateur ne les a pas envoyés."""
+    if _MACRO_CACHE is None or _recuperer_macro_direct is None:
+        return []
+    now = time.time()
+    if _MACRO_CACHE.get("items") and (now - float(_MACRO_CACHE.get("ts") or 0.0)) < 300.0:
+        return list(_MACRO_CACHE["items"])
+    try:
+        items = await asyncio.to_thread(_recuperer_macro_direct)
+        if items:
+            _MACRO_CACHE["ts"] = now
+            _MACRO_CACHE["items"] = items
+        return items or []
+    except Exception:
+        return list(_MACRO_CACHE.get("items") or [])
 
 
 @router.post("/api/assistant/analyser")
@@ -130,7 +62,7 @@ async def analyser_allocation(request: Request):
     lignes_client = payload.get("lignes") or []
 
     if portee == "indice_actuel":
-        univers = list(lignes_client) if isinstance(lignes_client, list) else []
+        univers = _normaliser_fiches_cache(lignes_client if isinstance(lignes_client, list) else [])
         if not univers:
             return JSONResponse(
                 status_code=400,
@@ -138,26 +70,27 @@ async def analyser_allocation(request: Request):
                     "erreur": "Aucune donnée pour l'indice ouvert. Chargez un indice ou sélectionnez « Monde entier »."
                 },
             )
-        if not macro_items:
-            _, macro_items = _charger_cache_global_sqlite(charger_titres=False)
     else:
-        # Mode global : charge l'ensemble des indices présents dans le cache SQLite
-        univers, macro_sqlite = _charger_cache_global_sqlite(charger_titres=True)
-        if isinstance(lignes_client, list) and lignes_client:
-            univers.extend(lignes_client)
-        if not macro_items and macro_sqlite:
-            macro_items = macro_sqlite
+        # Mode « Monde entier » : scanne l'intégralité des marchés stockés dans le cache
+        toutes_actions = await asyncio.to_thread(charger_tout_le_cache)
+        univers = _normaliser_fiches_cache(toutes_actions)
+        if not univers and isinstance(lignes_client, list) and lignes_client:
+            univers = _normaliser_fiches_cache(lignes_client)
 
     if not univers:
         return JSONResponse(
             status_code=400,
-            content={"erreur": "Aucune donnée de marché disponible en cache. Chargez d'abord un indice."},
+            content={"erreur": "Aucune donnée de marché disponible en cache. Lancez d'abord une mise à jour du cache."},
         )
 
-    return await run_in_threadpool(
+    if not macro_items and str(qcm.get("macro_mode") or "auto") == "auto":
+        macro_items = await _obtenir_macro_fallback()
+
+    resultat = await asyncio.to_thread(
         executer_allocation,
         univers,
         qcm,
         macro_items=macro_items,
         avec_robot=True,
     )
+    return JSONResponse(content=json_safe(resultat))
