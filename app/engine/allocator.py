@@ -1,18 +1,23 @@
 # app/engine/allocator.py
 """
-Moteur d'Allocation & d'Exécution pour Terminal Quant (hors module actualités web).
-Transforme un profil QCM multi-critères en une sélection classée et un plan d'exécution chiffré :
+Moteur d'Allocation & d'Exécution pour Terminal Quant :
 1. Filtres éliminatoires (PEA, budget unitaire, devise, solidité bilan, agenda résultats)
-2. Diagnostic macroéconomique (Pilote Auto via /api/macro ou Convictions manuelles)
-3. Score d'adéquation personnalisé (S_perso)
-4. Position Sizing ajusté à la volatilité, prix limite, stop-loss, R/R et timing
+2. Étape 1 — Sélection mathématique pure des 3 meilleures actions (fondamentaux, valorisation, momentum)
+3. Étape 2 — Influence macroéconomique appliquée sur les 3 actions choisies (score macro + sizing k_macro)
+4. Étape 3 — Robot d'actualités IA (sentiment.py) exécuté en parallèle sur les 3 élues
 """
 
 from __future__ import annotations
 
 import math
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
+
+try:
+    from app.engine.sentiment import analyser_actualites
+except Exception:  # pragma: no cover - repli si le module NLP n'est pas chargé
+    analyser_actualites = None  # type: ignore
 
 # Suffixes boursiers éligibles PEA (Espace Économique Européen)
 SUFFIXES_PEA = (
@@ -108,7 +113,6 @@ def dedupliquer_univers(lignes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             existant = par_ticker[tk]
             if indice and indice not in existant["_indices"]:
                 existant["_indices"].append(indice)
-            # Garde l'enregistrement ayant la meilleure couverture ou le score le plus récent
             cov_new = _num(item.get("couverture")) or 0
             cov_old = _num(existant.get("couverture")) or 0
             if cov_new > cov_old:
@@ -233,7 +237,7 @@ def analyser_regime_macro(qcm: Dict[str, Any], macro_items: Optional[List[Dict[s
 
 
 def _score_macro_titre(row: Dict[str, Any], macro_ctx: Dict[str, Any]) -> Tuple[float, List[str]]:
-    """Calcule l'ajustement macro [-15, +15] pour un titre donné."""
+    """Calcule l'ajustement macro [-15, +15] appliqué sur une action retenue."""
     bonus = 0.0
     notes: List[str] = []
     secteur = str(row.get("secteur") or "")
@@ -253,12 +257,13 @@ def _score_macro_titre(row: Dict[str, Any], macro_ctx: Dict[str, Any]) -> Tuple[
     if taux == "hausse":
         if nd_ebitda is not None and nd_ebitda < 0:
             bonus += 4.5
-            notes.append("Trésorerie nette positive favorisée par les taux élevés")
+            notes.append("Macro (taux élevés) : trésorerie nette positive rémunérée")
         elif nd_ebitda is not None and nd_ebitda > 3.0:
             bonus -= 6.0
-            notes.append("Endettement élevé pénalisé par le niveau des taux")
+            notes.append("Macro (taux élevés) : coût de la dette élevé")
         if secteur in {"Real Estate", "Utilities"}:
             bonus -= 5.0
+            notes.append("Macro (taux élevés) : pression sur les valeurs sensibles aux taux")
         if part_vt is not None and part_vt > 80:
             bonus -= 4.0
         if fcf_yield is not None and fcf_yield >= 5.5:
@@ -266,42 +271,49 @@ def _score_macro_titre(row: Dict[str, Any], macro_ctx: Dict[str, Any]) -> Tuple[
     elif taux == "baisse":
         if secteur in {"Technology", "Real Estate", "Consumer Cyclical"}:
             bonus += 4.5
-            notes.append("Secteur porté par la détente des taux")
+            notes.append("Macro (baisse des taux) : détente favorable à la valorisation")
         if cagr_ca is not None and cagr_ca >= 10:
             bonus += 3.0
+    else:
+        if fcf_yield is not None and fcf_yield >= 4.5:
+            bonus += 1.5
+            notes.append("Macro (taux stables) : visibilité sur les flux de trésorerie")
 
     # 2. Régime économique
     if regime == "ralentissement":
         if secteur in {"Healthcare", "Consumer Defensive", "Utilities"}:
             bonus += 5.5
-            notes.append("Secteur défensif adapté au ralentissement")
+            notes.append("Macro (ralentissement) : profil défensif résilient")
         elif secteur in {"Consumer Cyclical", "Basic Materials"}:
             bonus -= 4.0
+            notes.append("Macro (ralentissement) : exposition cyclique pénalisée")
         if beta is not None and beta < 0.85:
             bonus += 3.0
     elif regime == "stagflation":
         if (marge_op is not None and marge_op >= 18.0) and (spread is not None and spread >= 4.0):
             bonus += 6.5
-            notes.append("Fort pricing power (marges élevées) protégeant contre l'inflation")
+            notes.append("Macro (stagflation) : fort pricing power protégeant les marges")
         elif marge_op is not None and marge_op < 8.0:
             bonus -= 6.0
+            notes.append("Macro (stagflation) : marges étroites vulnérables à l'inflation")
         if secteur in {"Energy", "Basic Materials", "Healthcare"}:
             bonus += 4.0
     elif regime == "expansion":
         if secteur in {"Technology", "Industrials", "Financial Services", "Consumer Cyclical"}:
             bonus += 3.0
+            notes.append("Macro (expansion) : secteur porté par le cycle économique")
 
     # 3. Matières premières
     if matieres == "energie_hausse":
         if secteur == "Energy":
             bonus += 6.5
-            notes.append("Vent arrière sur le secteur de l'énergie")
+            notes.append("Macro (pétrole en hausse) : vent arrière sur le secteur énergie")
         elif secteur in {"Industrials", "Consumer Cyclical"} and (marge_op is not None and marge_op < 8.0):
             bonus -= 3.5
     elif matieres == "metaux_hausse":
         if secteur in {"Basic Materials", "Industrials"}:
             bonus += 5.5
-            notes.append("Soutien de la demande en métaux industriels")
+            notes.append("Macro (métaux porteurs) : soutien de la demande industrielle")
     elif matieres == "or_refuge":
         if secteur == "Basic Materials":
             bonus += 4.0
@@ -422,12 +434,8 @@ def _passe_filtres_durs(
     return True, ""
 
 
-def _calculer_score_perso(
-    row: Dict[str, Any],
-    qcm: Dict[str, Any],
-    macro_ctx: Dict[str, Any],
-) -> Tuple[float, float, List[str]]:
-    """Calcule le score d'adéquation personnalisé [0, 100] selon horizon, style et macro."""
+def _calculer_score_math(row: Dict[str, Any], qcm: Dict[str, Any]) -> float:
+    """Étape 1 : Score purement mathématique et fondamental [0, 100] (sans macro ni news)."""
     horizon = str(qcm.get("horizon") or "long")
     style = str(qcm.get("style") or "equilibre")
 
@@ -445,7 +453,7 @@ def _calculer_score_perso(
     risq = _num(row.get("risq")) or 50.0
     mom = _num(row.get("mom")) or 50.0
 
-    # Pondération de base selon l'horizon
+    # Pondération selon l'horizon
     if horizon == "court":
         base = 0.55 * s_ct + 0.20 * s_lt + 0.25 * mom
     elif horizon == "moyen":
@@ -470,7 +478,7 @@ def _calculer_score_perso(
 
     score_brut = 0.65 * base + 0.35 * style_score
 
-    # Bonus d'adéquation fine (Fit)
+    # Bonus d'adéquation mathématique fine (Fit)
     fit = 0.0
     marge = _num(row.get("marge_secu"))
     spread = _num(row.get("spread"))
@@ -485,18 +493,77 @@ def _calculer_score_perso(
     if per_ecart_5a is not None and per_ecart_5a <= -12.0:
         fit += 3.0
     if g_imp is not None and g_ret is not None and (g_imp - g_ret) > 6.0:
-        fit -= 5.0  # Le cours intègre une croissance trop optimiste
+        fit -= 5.0
 
     if str(row.get("signal") or "") == "ACHAT FORT":
         fit += 4.0
     elif str(row.get("signal") or "") == "VENTE":
         fit -= 10.0
 
-    # Score macroéconomique
-    s_macro, notes_macro = _score_macro_titre(row, macro_ctx)
+    return round(_clamp(score_brut + fit, 0.0, 100.0), 1)
 
-    score_final = _clamp(score_brut + fit + s_macro, 0.0, 100.0)
-    return round(score_final, 1), round(s_macro, 1), notes_macro
+
+def _analyser_actu_robot_titre(ticker: str, nom: str) -> Dict[str, Any]:
+    """Étape 3 : Exécute le robot d'actualités IA (sentiment.py) pour un titre retenu."""
+    if analyser_actualites is None:
+        return {
+            "statut": "indisponible",
+            "score": None,
+            "verdict": "Module IA indisponible",
+            "synthese": "",
+            "nb_articles": 0,
+            "articles": [],
+            "bonus": 0.0,
+        }
+
+    try:
+        rapport = analyser_actualites(ticker, nom) or {}
+        articles = rapport.get("articles") or []
+        nb = len(articles)
+        sc = _num(rapport.get("score"))
+        verdict = str(rapport.get("verdict") or "Neutre")
+        synthese = str(rapport.get("synthese") or "")
+
+        if nb > 0 and sc is not None:
+            # Impact borné entre -10 et +10 points autour du pivot neutre (50/100)
+            bonus = round(_clamp((sc - 50.0) * 0.20, -10.0, 10.0), 1)
+            statut = "ok"
+        else:
+            bonus = 0.0
+            statut = "aucune_actu"
+
+        articles_legers = [
+            {
+                "titre": art.get("titre") or "Article",
+                "url": art.get("url") or "#",
+                "source": art.get("source") or art.get("domaine") or "Web",
+                "date": art.get("date") or "",
+                "score": _num(art.get("score")),
+                "verdict": art.get("verdict") or "",
+                "extrait": (art.get("hits")[0].get("extrait") if art.get("hits") else ""),
+            }
+            for art in articles[:4]
+        ]
+
+        return {
+            "statut": statut,
+            "score": round(sc, 0) if sc is not None else None,
+            "verdict": verdict,
+            "synthese": synthese,
+            "nb_articles": nb,
+            "articles": articles_legers,
+            "bonus": bonus,
+        }
+    except Exception as exc:
+        return {
+            "statut": "erreur",
+            "score": None,
+            "verdict": "Analyse indisponible",
+            "synthese": f"Flux d'actualités momentanément inaccessible ({type(exc).__name__}).",
+            "nb_articles": 0,
+            "articles": [],
+            "bonus": 0.0,
+        }
 
 
 def _calculer_plan_execution(
@@ -504,11 +571,11 @@ def _calculer_plan_execution(
     qcm: Dict[str, Any],
     macro_ctx: Dict[str, Any],
     taux_eur: Dict[str, float],
-    score_perso: float,
+    score_math: float,
     s_macro: float,
     notes_macro: List[str],
 ) -> Dict[str, Any]:
-    """Calcule le ticket d'ordre complet : quantité, prix limite, stop-loss, cible, R/R et timing."""
+    """Calcule le ticket d'ordre complet avec influence macroéconomique (score_macro & k_macro)."""
     prix = float(_num(row.get("prix")) or 0.0)
     devise_titre = str(row.get("devise") or "EUR").upper()
     devise_compte = str(qcm.get("devise_compte") or "EUR").upper()
@@ -570,7 +637,6 @@ def _calculer_plan_execution(
         if sommet_52s > prix_entree * 1.06:
             cibles_candidates.append(sommet_52s)
     if not cibles_candidates:
-        # Projection basée sur le rendement attendu selon l'horizon
         mult_cible = 1.15 if horizon == "court" else (1.25 if horizon == "moyen" else 1.38)
         cibles_candidates.append(prix_entree * mult_cible)
 
@@ -589,7 +655,6 @@ def _calculer_plan_execution(
     k_macro = macro_ctx["k_macro"]
     budget_recommande_compte = min(budget_op, budget_par_risque) * k_macro
 
-    # Conversion en devise de cotation (avec marge 0,25 % pour frais FX si devises différentes)
     marge_fx = 0.9975 if devise_titre != devise_compte else 1.0
     budget_local, taux_fx = convertir_devise(
         budget_recommande_compte * marge_fx, devise_compte, devise_titre, taux_eur
@@ -648,6 +713,8 @@ def _calculer_plan_execution(
     if devise_titre != devise_compte:
         vigilances.append(f"Exposition au change {devise_compte}/{devise_titre} (taux {taux_fx:.4f})")
 
+    score_post_macro = round(_clamp(score_math + s_macro, 0.0, 100.0), 1)
+
     return {
         "ticker": row.get("ticker"),
         "nom": row.get("nom"),
@@ -663,9 +730,19 @@ def _calculer_plan_execution(
         "score_lt": score_lt,
         "score_ct": score_ct,
         "profil_lt_ct": row.get("profil_lt_ct") or "—",
-        "score_perso": score_perso,
-        "score_macro": s_macro,
-        "actu_statut": "en_attente_robot",  # Sera alimenté à l'Étape 2 par news_bot.py
+        "score_math": score_math,
+        "score_macro": round(s_macro, 1),
+        "score_actu": 0.0,
+        "score_perso": score_post_macro,
+        "actu": {
+            "statut": "en_attente",
+            "score": None,
+            "verdict": "Non exécuté",
+            "synthese": "",
+            "nb_articles": 0,
+            "articles": [],
+            "bonus": 0.0,
+        },
         "execution": {
             "cours_actuel": round(prix, dec_px),
             "prix_entree": prix_entree,
@@ -687,8 +764,8 @@ def _calculer_plan_execution(
             "timing_tech": timing_tech,
             "agenda": agenda_notes,
         },
-        "raisons": raisons[:4],
-        "vigilances": vigilances[:3],
+        "raisons": raisons[:5],
+        "vigilances": vigilances[:4],
     }
 
 
@@ -696,48 +773,89 @@ def executer_allocation(
     univers_brut: List[Dict[str, Any]],
     qcm: Dict[str, Any],
     macro_items: Optional[List[Dict[str, Any]]] = None,
+    avec_robot: bool = True,
 ) -> Dict[str, Any]:
     """
-    Point d'entrée principal du moteur d'allocation.
-    Retourne le podium Top 3, la réserve de candidats (pour le futur robot actu) et les statistiques de filtrage.
+    Pipeline en 3 étapes :
+    1. Sélection mathématique pure des 3 meilleures actions (fondamentaux / valorisation / momentum)
+    2. Application de l'influence macroéconomique sur ces 3 actions choisies (score macro + sizing k_macro)
+    3. Passage parallèle du robot d'actualités IA (sentiment.py) sur les 3 élues
     """
     univers = dedupliquer_univers(univers_brut)
     taux_eur = construire_table_fx(macro_items)
-    macro_ctx = analyser_regime_macro(qcm, macro_items)
 
     rejets_stats: Dict[str, int] = {}
-    eligibles: List[Tuple[float, float, List[str], Dict[str, Any]]] = []
+    eligibles_math: List[Tuple[float, Dict[str, Any]]] = []
 
+    # Étape 1 : Filtrage et classement purement mathématique (sans macro)
     for row in univers:
         ok, motif = _passe_filtres_durs(row, qcm, taux_eur)
         if not ok:
             rejets_stats[motif] = rejets_stats.get(motif, 0) + 1
             continue
-        s_perso, s_macro, notes_macro = _calculer_score_perso(row, qcm, macro_ctx)
-        eligibles.append((s_perso, s_macro, notes_macro, row))
+        s_math = _calculer_score_math(row, qcm)
+        eligibles_math.append((s_math, row))
 
-    # Tri décroissant par score d'adéquation personnalisé
-    eligibles.sort(key=lambda x: x[0], reverse=True)
+    eligibles_math.sort(key=lambda x: x[0], reverse=True)
 
-    # Génère les plans complets sur les 15 meilleurs candidats (réserve pour le futur robot actu)
-    plans_candidats: List[Dict[str, Any]] = []
-    for s_perso, s_macro, notes_macro, row in eligibles[:15]:
-        plan = _calculer_plan_execution(row, qcm, macro_ctx, taux_eur, s_perso, s_macro, notes_macro)
-        if plan["execution"]["quantite"] > 0:
-            plans_candidats.append(plan)
+    # Priorité mathématique aux titres ayant R/R >= 1.5, puis sélection stricte des 3 meilleures actions
+    macro_ctx = analyser_regime_macro(qcm, macro_items)
+    bons_rr_math: List[Dict[str, Any]] = []
+    autres_math: List[Dict[str, Any]] = []
 
-    # Priorité aux titres ayant un ratio R/R >= 1.5, complété si besoin par les meilleurs scores
-    bons_rr = [p for p in plans_candidats if p["execution"]["rr_ratio"] >= 1.5]
-    autres = [p for p in plans_candidats if p["execution"]["rr_ratio"] < 1.5]
-    selection_ordonnee = bons_rr + autres
+    for s_math, row in eligibles_math[:15]:
+        # Étape 2 : Application de la macro sur la sélection mathématique
+        s_macro, notes_macro = _score_macro_titre(row, macro_ctx)
+        plan = _calculer_plan_execution(row, qcm, macro_ctx, taux_eur, s_math, s_macro, notes_macro)
+        if plan["execution"]["quantite"] <= 0:
+            continue
+        if plan["execution"]["rr_ratio"] >= 1.5:
+            bons_rr_math.append(plan)
+        else:
+            autres_math.append(plan)
+        if len(bons_rr_math) >= 3:
+            break
+
+    top3 = (bons_rr_math + autres_math)[:3]
+
+    # Étape 3 : Robot d'actualités IA en parallèle sur les 3 actions choisies
+    if avec_robot and top3:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            futures = [
+                pool.submit(_analyser_actu_robot_titre, str(item["ticker"]), str(item["nom"] or ""))
+                for item in top3
+            ]
+            for item, fut in zip(top3, futures):
+                actu = fut.result()
+                item["actu"] = actu
+                bonus_actu = float(actu.get("bonus") or 0.0)
+                item["score_actu"] = round(bonus_actu, 1)
+                item["score_perso"] = round(
+                    _clamp(item["score_math"] + item["score_macro"] + bonus_actu, 0.0, 100.0), 1
+                )
+
+                sc_actu = actu.get("score")
+                verdict_actu = actu.get("verdict") or "Neutre"
+                if actu.get("statut") == "ok" and sc_actu is not None:
+                    if sc_actu >= 62:
+                        item["raisons"].insert(
+                            0, f"Robot Actu IA ({sc_actu:.0f}/100 · {verdict_actu}) : flux d'actualités favorable"
+                        )
+                    elif sc_actu <= 38:
+                        item["vigilances"].insert(
+                            0, f"Alerte Robot Actu IA ({sc_actu:.0f}/100 · {verdict_actu}) : actualités récentes dégradées"
+                        )
+
+        # Réordonne les 3 élues selon le score final (Math + Macro + Actu IA)
+        top3.sort(key=lambda x: x["score_perso"], reverse=True)
 
     return {
-        "podium": selection_ordonnee[:3],
-        "candidats_reserve": [p["ticker"] for p in selection_ordonnee[:15]],
+        "podium": top3,
+        "candidats_reserve": [p["ticker"] for p in (bons_rr_math + autres_math)[:10]],
         "macro": macro_ctx,
         "stats": {
             "univers_total": len(univers),
-            "eligibles": len(eligibles),
+            "eligibles": len(eligibles_math),
             "rejets": rejets_stats,
         },
     }

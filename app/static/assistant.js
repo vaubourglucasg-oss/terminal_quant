@@ -1,4 +1,4 @@
-/* assistant.js — QCM Multi-Critères & Moteur d'Exécution (hors module robot actu) */
+/* assistant.js — QCM Multi-Critères, Impact Macro & Robot Actu IA */
 $(function () {
   const Q = window.Quant;
   if (!Q) return;
@@ -62,12 +62,10 @@ $(function () {
   function injecterBoutonOuverture() {
     if ($('#btn-ouvrir-assistant').length) return;
     const btn = $('<button type="button" id="btn-ouvrir-assistant" class="bouton">🧭 Assistant d\'allocation (QCM)</button>');
-    // Placé avec les filtres prédéfinis (à côté de « Comparer deux titres »), plus dans la case « Paramètres »
     const barre = $('.presets').first();
     if (barre.length) {
       barre.append(btn);
     } else {
-      // repli : section « Outils » juste au-dessus de la zone Paramètres de la colonne de gauche
       const bas = $('.rail-bas').first();
       const outils = $('<div class="rail-outils"></div>').append(btn);
       if (bas.length) bas.before(outils); else $('.tableau').before(btn);
@@ -316,7 +314,7 @@ $(function () {
   async function lancerAnalyse() {
     sauvegarderEtapeCourante();
     const btn = $('#asst-run').prop('disabled', true).text('Analyse en cours…');
-    $('#asst-status').text('Filtrage multi-critères et dimensionnement en cours…');
+    $('#asst-status').text('1/3 Sélection mathématique · 2/3 Impact macro · 3/3 Robot actualités IA…');
 
     try {
       const resp = await fetch('/api/assistant/analyser', {
@@ -336,6 +334,35 @@ $(function () {
       $('#asst-status').html(`<span style="color:var(--rouge);">${esc(err.message)}</span>`);
       btn.prop('disabled', false).text('Relancer l\'analyse');
     }
+  }
+
+  function rendreBlocRobotActu(actu) {
+    if (!actu || actu.statut === 'en_attente' || actu.statut === 'indisponible') {
+      return '<span class="discret">Robot Actu IA : non exécuté</span>';
+    }
+    const sc = actu.score;
+    const cls = sc === null || sc === undefined ? '' : (sc >= 60 ? 'pos' : (sc <= 40 ? 'neg' : ''));
+    const badgeScore = sc !== null && sc !== undefined ? ` <strong class="${cls}">(${sc}/100)</strong>` : '';
+    const articles = Array.isArray(actu.articles) ? actu.articles : [];
+
+    const liensHtml = articles.length
+      ? `<ul style="margin:6px 0 0 16px; padding:0; font-size:0.82rem;">`
+        + articles.map(a => {
+          const scArt = a.score !== null && a.score !== undefined ? ` (${a.score}/100)` : '';
+          return `<li style="margin-bottom:3px;"><a href="${esc(a.url || '#')}" target="_blank" rel="noopener noreferrer">${esc(a.titre)}</a> <span class="discret">— ${esc(a.source)}${esc(scArt)}</span></li>`;
+        }).join('')
+        + `</ul>`
+      : '';
+
+    return `
+      <div style="width:100%; padding:8px 10px; border-left:3px solid var(--marine); background:var(--papier); border-radius:4px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span><strong>Robot Actu IA :</strong> ${esc(actu.verdict || 'Neutre')}${badgeScore}</span>
+          <small class="discret">${actu.nb_articles || 0} article(s) analysé(s)</small>
+        </div>
+        ${actu.synthese ? `<div class="discret" style="font-size:0.83rem; margin-top:4px;">${esc(actu.synthese)}</div>` : ''}
+        ${liensHtml}
+      </div>`;
   }
 
   function rendreResultats(data) {
@@ -362,6 +389,9 @@ $(function () {
       const rangBadge = idx === 0 ? '★ Recommandation n°1' : `Alternative n°${idx + 1}`;
       const devC = esc(item.devise_compte);
       const devT = esc(item.devise);
+      const sMath = item.score_math !== undefined ? item.score_math : item.score_perso;
+      const sMacro = Number(item.score_macro || 0);
+      const sActu = Number(item.score_actu || 0);
 
       return `
         <article class="asst-card ${idx === 0 ? 'top1' : ''}" data-idx="${idx}">
@@ -373,8 +403,8 @@ $(function () {
               <small class="discret">${esc(item.secteur_fr)} · ${(item.indices || []).join(', ')} · Profil : ${esc(item.profil_lt_ct)}</small>
             </div>
             <div class="asst-scores-box">
-              <div class="asst-score-main"><span>Adéquation</span><strong>${fmt(item.score_perso, 0)}/100</strong></div>
-              <small>LT ${fmt(item.score_lt, 0)} · CT ${fmt(item.score_ct, 0)} · Macro ${item.score_macro >= 0 ? '+' : ''}${fmt(item.score_macro, 0)}</small>
+              <div class="asst-score-main"><span>Score Final</span><strong>${fmt(item.score_perso, 0)}/100</strong></div>
+              <small>Math ${fmt(sMath, 0)} · Macro ${sMacro >= 0 ? '+' : ''}${fmt(sMacro, 0)} · Actu ${sActu >= 0 ? '+' : ''}${fmt(sActu, 0)}</small>
             </div>
           </div>
 
@@ -394,7 +424,7 @@ $(function () {
 
           <div class="asst-details">
             <div>
-              <strong>Pourquoi ce choix :</strong>
+              <strong>Sélection Math &amp; Impact Macro :</strong>
               <ul>${(item.raisons || []).map(r => `<li>${esc(r)}</li>`).join('')}</ul>
             </div>
             <div>
@@ -407,9 +437,11 @@ $(function () {
             </div>
           </div>
 
-          <div class="asst-card-foot">
-            <span class="discret">Module Actu Web : prêt pour l'étape 2</span>
-            <button type="button" class="lien-bouton asst-voir-tableau" data-ticker="${esc(item.ticker)}" data-indice="${esc(item.indice || '')}">Inspecter dans le tableau →</button>
+          <div class="asst-card-foot" style="flex-direction:column; align-items:stretch; gap:8px;">
+            ${rendreBlocRobotActu(item.actu)}
+            <div style="display:flex; justify-content:flex-end;">
+              <button type="button" class="lien-bouton asst-voir-tableau" data-ticker="${esc(item.ticker)}" data-indice="${esc(item.indice || '')}">Inspecter dans le tableau →</button>
+            </div>
           </div>
         </article>`;
     }).join('');
@@ -419,8 +451,8 @@ $(function () {
         <form method="dialog" class="cmp-fermer"><button aria-label="Fermer">×</button></form>
         <h2>Plan d'Allocation Recommandé (Top ${podium.length})</h2>
         <p class="prm-note">
-          <strong>Régime macro :</strong> ${esc(macro.resume || '')} ·
-          <strong>${stats.eligibles || 0}</strong> titres éligibles sur <strong>${stats.univers_total || 0}</strong> analysés.
+          <strong>Pipeline :</strong> Top 3 mathématique → ajustement macro (<em>${esc(macro.resume || '')}</em>) → scan Robot Actu IA ·
+          <strong>${stats.eligibles || 0}</strong> titres éligibles sur <strong>${stats.univers_total || 0}</strong>.
         </p>
         <div class="asst-podium">${cartesHtml}</div>
         <div class="prm-pied">
@@ -431,7 +463,6 @@ $(function () {
 
     $('#asst-back-qcm').on('click', () => { etape = 0; rendreQcm(); });
 
-    // Recalcul interactif du nombre d'actions quand l'utilisateur déplace le curseur de montant
     $('.asst-budget-slider').on('input', function () {
       const idx = parseInt(this.dataset.idx, 10);
       const item = podium[idx];
@@ -455,7 +486,6 @@ $(function () {
       card.find('.asst-reliquat').text(fmt(reliquat, 0));
     });
 
-    // Ouverture directe du titre dans le tableau principal
     $('.asst-voir-tableau').on('click', function () {
       const tk = (this.dataset.ticker || '').toUpperCase();
       const idx = this.dataset.indice || '';
