@@ -16,10 +16,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 try:
     from app.engine.sentiment import analyser_actualites
-except Exception:  # pragma: no cover - repli si le module NLP n'est pas chargé
+except Exception:  # pragma: no cover
     analyser_actualites = None  # type: ignore
 
-# Suffixes boursiers éligibles PEA (Espace Économique Européen)
 SUFFIXES_PEA = (
     ".PA", ".DE", ".F", ".AS", ".BR", ".MC", ".MI", ".LS",
     ".VI", ".HE", ".ST", ".OL", ".CO", ".IR", ".AT", ".WA", ".PR"
@@ -27,7 +26,6 @@ SUFFIXES_PEA = (
 
 DEVISES_FORTES = {"EUR", "USD", "CHF", "GBP", "CAD", "AUD", "SEK", "NOK", "DKK", "JPY"}
 
-# Taux de change de secours vers EUR (si le flux FX live est indisponible)
 TAUX_VERS_EUR_DEFAUT = {
     "EUR": 1.0,
     "USD": 0.92,
@@ -98,27 +96,33 @@ def _jours_avant(iso_str: Optional[str]) -> Optional[int]:
 
 
 def dedupliquer_univers(lignes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Fusionne les doublons multi-indices (ex. SP 500 + NASDAQ 100) en conservant la fiche la plus complète."""
+    """Fusionne les doublons multi-indices en conservant la fiche la plus complète."""
     par_ticker: Dict[str, Dict[str, Any]] = {}
     for raw in lignes:
         tk = str(raw.get("ticker") or "").upper().strip()
         if not tk:
             continue
         item = dict(raw)
-        indice = str(item.get("indice") or "").strip()
+        indices_raw = item.get("indices_liste") or ([item.get("indice")] if item.get("indice") else [])
+        indices_propres = [str(i).strip() for i in indices_raw if str(i or "").strip()]
         if tk not in par_ticker:
-            item["_indices"] = [indice] if indice else []
+            item["_indices"] = list(dict.fromkeys(indices_propres))
+            if item["_indices"] and not item.get("indice"):
+                item["indice"] = item["_indices"][0]
             par_ticker[tk] = item
         else:
             existant = par_ticker[tk]
-            if indice and indice not in existant["_indices"]:
-                existant["_indices"].append(indice)
+            for idx in indices_propres:
+                if idx not in existant["_indices"]:
+                    existant["_indices"].append(idx)
             cov_new = _num(item.get("couverture")) or 0
             cov_old = _num(existant.get("couverture")) or 0
             if cov_new > cov_old:
                 indices_sauves = existant["_indices"]
                 par_ticker[tk] = item
                 par_ticker[tk]["_indices"] = indices_sauves
+                if indices_sauves and not par_ticker[tk].get("indice"):
+                    par_ticker[tk]["indice"] = indices_sauves[0]
     return list(par_ticker.values())
 
 
@@ -169,7 +173,6 @@ def analyser_regime_macro(qcm: Dict[str, Any], macro_items: Optional[List[Dict[s
     if mode == "auto" and macro_items:
         by_tk = {str(it.get("ticker") or "").upper(): it for it in macro_items}
 
-        # 1. Taux 10 ans US (^TNX)
         tnx = by_tk.get("^TNX")
         if tnx:
             v1m = _num(tnx.get("var_1m")) or 0.0
@@ -184,7 +187,6 @@ def analyser_regime_macro(qcm: Dict[str, Any], macro_items: Optional[List[Dict[s
                 taux = "stable"
                 resume_sources.append(f"Taux 10Y stabilisés ({px:.2f} %)")
 
-        # 2. Régime économique & volatilité (VIX / S&P 500)
         vix = by_tk.get("^VIX")
         spx = by_tk.get("^GSPC")
         vix_px = _num(vix.get("prix")) if vix else None
@@ -196,7 +198,6 @@ def analyser_regime_macro(qcm: Dict[str, Any], macro_items: Optional[List[Dict[s
             regime = "expansion"
             resume_sources.append("Tendance de marché constructive")
 
-        # 3. Matières premières (Pétrole / Cuivre / Or)
         oil = by_tk.get("CL=F") or by_tk.get("BZ=F")
         copper = by_tk.get("HG=F")
         gold = by_tk.get("GC=F")
@@ -216,7 +217,6 @@ def analyser_regime_macro(qcm: Dict[str, Any], macro_items: Optional[List[Dict[s
         else:
             matieres = "neutre"
 
-    # Coefficient de déploiement du cash selon le régime macro
     if regime == "stagflation":
         k_macro = 0.70
     elif regime == "ralentissement":
@@ -253,7 +253,6 @@ def _score_macro_titre(row: Dict[str, Any], macro_ctx: Dict[str, Any]) -> Tuple[
     regime = macro_ctx["regime"]
     matieres = macro_ctx["matieres"]
 
-    # 1. Sensibilité aux taux d'intérêt
     if taux == "hausse":
         if nd_ebitda is not None and nd_ebitda < 0:
             bonus += 4.5
@@ -279,7 +278,6 @@ def _score_macro_titre(row: Dict[str, Any], macro_ctx: Dict[str, Any]) -> Tuple[
             bonus += 1.5
             notes.append("Macro (taux stables) : visibilité sur les flux de trésorerie")
 
-    # 2. Régime économique
     if regime == "ralentissement":
         if secteur in {"Healthcare", "Consumer Defensive", "Utilities"}:
             bonus += 5.5
@@ -303,7 +301,6 @@ def _score_macro_titre(row: Dict[str, Any], macro_ctx: Dict[str, Any]) -> Tuple[
             bonus += 3.0
             notes.append("Macro (expansion) : secteur porté par le cycle économique")
 
-    # 3. Matières premières
     if matieres == "energie_hausse":
         if secteur == "Energy":
             bonus += 6.5
@@ -328,14 +325,17 @@ def _passe_filtres_durs(
 ) -> Tuple[bool, str]:
     """Applique les contraintes éliminatoires du QCM. Retourne (valide, motif_rejet)."""
     prix = _num(row.get("prix"))
-    score = _num(row.get("score"))
-    couverture = _num(row.get("couverture")) or 0.0
+    couverture = _num(row.get("couverture"))
     signal = str(row.get("signal") or "")
 
-    if prix is None or prix <= 0 or score is None:
+    if prix is None or prix <= 0:
         return False, "données_incomplètes"
-    if couverture < 55.0 or signal == "INSUFFISANT":
+    if signal == "INSUFFISANT":
         return False, "couverture_insuffisante"
+    if couverture is not None:
+        cov_pct = couverture * 100.0 if 0 < couverture <= 1.0 else couverture
+        if cov_pct < 50.0:
+            return False, "couverture_insuffisante"
 
     # 1. Enveloppe fiscale (PEA)
     enveloppe = str(qcm.get("enveloppe") or "indifferent")
@@ -363,7 +363,11 @@ def _passe_filtres_durs(
     zones = qcm.get("zones") or []
     if isinstance(zones, list) and zones and "Toutes" not in zones:
         cont = str(row.get("continent") or "")
-        if cont not in zones:
+        z_cible = str(zones[0] or "")
+        if z_cible == "Asie-Pacifique":
+            if not any(mot in cont for mot in ("Asie", "Pacifique", "émergents")):
+                return False, "zone_geographique"
+        elif cont != z_cible:
             return False, "zone_geographique"
 
     # 5. Secteurs inclus / exclus
@@ -420,10 +424,11 @@ def _passe_filtres_durs(
 
     # 8. Évitement des publications de résultats imminentes
     if bool(qcm.get("eviter_resultats", True)):
-        cal = row.get("calendrier") or {}
-        j_res = _jours_avant(cal.get("resultat_date"))
-        if j_res is not None and 0 <= j_res <= 10:
-            return False, "resultats_imminents"
+        cal = row.get("calendrier")
+        if isinstance(cal, dict):
+            j_res = _jours_avant(cal.get("resultat_date"))
+            if j_res is not None and 0 <= j_res <= 10:
+                return False, "resultats_imminents"
 
     # 9. Style Dividende exige un dividende réel
     if str(qcm.get("style") or "") == "dividende":
@@ -453,15 +458,13 @@ def _calculer_score_math(row: Dict[str, Any], qcm: Dict[str, Any]) -> float:
     risq = _num(row.get("risq")) or 50.0
     mom = _num(row.get("mom")) or 50.0
 
-    # Pondération selon l'horizon
     if horizon == "court":
         base = 0.55 * s_ct + 0.20 * s_lt + 0.25 * mom
     elif horizon == "moyen":
         base = 0.40 * s_lt + 0.35 * s_ct + 0.25 * s_comp
-    else:  # long (2-5+ ans)
+    else:
         base = 0.60 * s_lt + 0.15 * s_ct + 0.25 * s_comp
 
-    # Ajustement selon le style d'investissement
     if style == "value":
         style_score = 0.65 * valo + 0.35 * qual
     elif style == "qualite":
@@ -478,7 +481,6 @@ def _calculer_score_math(row: Dict[str, Any], qcm: Dict[str, Any]) -> float:
 
     score_brut = 0.65 * base + 0.35 * style_score
 
-    # Bonus d'adéquation mathématique fine (Fit)
     fit = 0.0
     marge = _num(row.get("marge_secu"))
     spread = _num(row.get("spread"))
@@ -525,7 +527,6 @@ def _analyser_actu_robot_titre(ticker: str, nom: str) -> Dict[str, Any]:
         synthese = str(rapport.get("synthese") or "")
 
         if nb > 0 and sc is not None:
-            # Impact borné entre -10 et +10 points autour du pivot neutre (50/100)
             bonus = round(_clamp((sc - 50.0) * 0.20, -10.0, 10.0), 1)
             statut = "ok"
         else:
@@ -595,7 +596,6 @@ def _calculer_plan_execution(
     valo_bull = _num(row.get("valo_bull"))
     dist_52w = _num(row.get("dist_52w"))
 
-    # 1. Prix d'entrée et type d'ordre
     if mode_ordre == "marche":
         prix_entree = prix
         type_ordre = "Ordre au marché (ou limite au cours actuel)"
@@ -622,13 +622,11 @@ def _calculer_plan_execution(
     dec_px = 4 if prix_entree < 5 else 2
     prix_entree = round(prix_entree, dec_px)
 
-    # 2. Stop-Loss calibré sur la volatilité et borné par la tolérance utilisateur
     facteur_h = 0.45 if horizon == "court" else (0.60 if horizon == "moyen" else 0.75)
     stop_vol_pct = _clamp(vol * facteur_h, 6.0, stop_max_pct)
     stop_pct = round(min(stop_max_pct, stop_vol_pct), 1)
     prix_stop = round(prix_entree * (1.0 - stop_pct / 100.0), dec_px)
 
-    # 3. Objectif de cours & Ratio Rendement/Risque
     cibles_candidates: List[float] = []
     if valo_base is not None and valo_base > prix_entree * 1.05:
         cibles_candidates.append(valo_base)
@@ -649,7 +647,6 @@ def _calculer_plan_execution(
     gain_unitaire = max(0.0, prix_cible - prix_entree)
     rr_ratio = round(gain_unitaire / risque_unitaire, 2)
 
-    # 4. Position Sizing (Plafond budget vs Plafond risque capital vs Coefficient macro)
     risque_euros_max = capital_total * (risque_cap_pct / 100.0)
     budget_par_risque = risque_euros_max / (stop_pct / 100.0)
     k_macro = macro_ctx["k_macro"]
@@ -672,8 +669,7 @@ def _calculer_plan_execution(
     perte_max_compte = round(montant_engage_compte * (stop_pct / 100.0), 2)
     poids_portefeuille_pct = round((montant_engage_compte / capital_total) * 100.0, 1)
 
-    # 5. Agenda & Timing calendaire
-    cal = row.get("calendrier") or {}
+    cal = row.get("calendrier") if isinstance(row.get("calendrier"), dict) else {}
     j_res = _jours_avant(cal.get("resultat_date"))
     j_div = _jours_avant(cal.get("div_date"))
     agenda_notes: List[str] = []
@@ -682,7 +678,6 @@ def _calculer_plan_execution(
     if j_div is not None and 0 <= j_div <= 30:
         agenda_notes.append(f"Détachement dividende dans {j_div} j ({cal.get('div_date')})")
 
-    # 6. Synthèse pédagogique des raisons & vigilances
     raisons: List[str] = []
     marge_secu = _num(row.get("marge_secu"))
     spread = _num(row.get("spread"))
@@ -777,9 +772,9 @@ def executer_allocation(
 ) -> Dict[str, Any]:
     """
     Pipeline en 3 étapes :
-    1. Sélection mathématique pure des 3 meilleures actions (fondamentaux / valorisation / momentum)
-    2. Application de l'influence macroéconomique sur ces 3 actions choisies (score macro + sizing k_macro)
-    3. Passage parallèle du robot d'actualités IA (sentiment.py) sur les 3 élues
+    1. Sélection mathématique pure des 3 meilleures actions
+    2. Influence macroéconomique sur les 3 actions choisies
+    3. Robot d'actualités IA en parallèle sur les 3 élues
     """
     univers = dedupliquer_univers(univers_brut)
     taux_eur = construire_table_fx(macro_items)
@@ -787,7 +782,6 @@ def executer_allocation(
     rejets_stats: Dict[str, int] = {}
     eligibles_math: List[Tuple[float, Dict[str, Any]]] = []
 
-    # Étape 1 : Filtrage et classement purement mathématique (sans macro)
     for row in univers:
         ok, motif = _passe_filtres_durs(row, qcm, taux_eur)
         if not ok:
@@ -798,16 +792,15 @@ def executer_allocation(
 
     eligibles_math.sort(key=lambda x: x[0], reverse=True)
 
-    # Priorité mathématique aux titres ayant R/R >= 1.5, puis sélection stricte des 3 meilleures actions
     macro_ctx = analyser_regime_macro(qcm, macro_items)
     bons_rr_math: List[Dict[str, Any]] = []
     autres_math: List[Dict[str, Any]] = []
 
-    for s_math, row in eligibles_math[:15]:
-        # Étape 2 : Application de la macro sur la sélection mathématique
+    for s_math, row in eligibles_math[:40]:
         s_macro, notes_macro = _score_macro_titre(row, macro_ctx)
         plan = _calculer_plan_execution(row, qcm, macro_ctx, taux_eur, s_math, s_macro, notes_macro)
         if plan["execution"]["quantite"] <= 0:
+            rejets_stats["quantite_nulle_apres_risque"] = rejets_stats.get("quantite_nulle_apres_risque", 0) + 1
             continue
         if plan["execution"]["rr_ratio"] >= 1.5:
             bons_rr_math.append(plan)
@@ -818,7 +811,6 @@ def executer_allocation(
 
     top3 = (bons_rr_math + autres_math)[:3]
 
-    # Étape 3 : Robot d'actualités IA en parallèle sur les 3 actions choisies
     if avec_robot and top3:
         with ThreadPoolExecutor(max_workers=3) as pool:
             futures = [
@@ -846,7 +838,6 @@ def executer_allocation(
                             0, f"Alerte Robot Actu IA ({sc_actu:.0f}/100 · {verdict_actu}) : actualités récentes dégradées"
                         )
 
-        # Réordonne les 3 élues selon le score final (Math + Macro + Actu IA)
         top3.sort(key=lambda x: x["score_perso"], reverse=True)
 
     return {

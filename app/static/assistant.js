@@ -382,11 +382,17 @@ $(function () {
     const macro = data.macro || {};
 
     if (!podium.length) {
+      const rejets = stats.rejets || {};
+      const detailRejets = Object.entries(rejets)
+        .sort((a, b) => b[1] - a[1])
+        .map(([motif, nb]) => `<li><code>${esc(motif)}</code> : ${nb} titre(s)</li>`)
+        .join('');
       dlg.innerHTML = `
         <div class="prm-in asst-in">
           <form method="dialog" class="cmp-fermer"><button aria-label="Fermer">×</button></form>
           <h2>Aucun titre ne correspond à l'ensemble de vos critères</h2>
-          <p class="prm-note">Sur ${stats.univers_total || 0} titres analysés, vos filtres (enveloppe PEA, budget unitaire, solidité bilan ou secteurs) ont écarté tous les candidats.</p>
+          <p class="prm-note">Sur ${stats.univers_total || 0} titres analysés, vos filtres ont écarté tous les candidats :</p>
+          ${detailRejets ? `<ul style="font-size:0.88rem; margin:8px 0 12px 18px;">${detailRejets}</ul>` : ''}
           <div class="prm-pied">
             <button type="button" class="bouton" id="asst-back-qcm">Modifier mes critères</button>
           </div>

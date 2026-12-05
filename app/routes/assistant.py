@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 
 from app.engine.allocator import executer_allocation
 from app.engine.fetcher import charger_tout_le_cache, json_safe
+from app.engine.scoring import calculer_scores, normaliser_reglages
 
 try:
     from app.routes.screener import _MACRO_CACHE, _recuperer_macro_direct
@@ -29,6 +30,23 @@ def _normaliser_fiches_cache(actions: List[Dict[str, Any]]) -> List[Dict[str, An
         if indices_liste and not fiche.get("indice"):
             fiche["indice"] = indices_liste[0]
         univers.append(fiche)
+    return univers
+
+
+def _enrichir_scores(univers: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Calcule les scores (LT, CT, global, signal, couverture) sur les fiches brutes du cache."""
+    if not univers:
+        return univers
+    reg_defaut = normaliser_reglages({})
+    res = calculer_scores(univers, reg_defaut)
+    if isinstance(res, dict):
+        mapping = res.get("scores") if isinstance(res.get("scores"), dict) else res
+        for fiche in univers:
+            tk = fiche.get("ticker")
+            if tk and tk in mapping and isinstance(mapping[tk], dict):
+                fiche.update(mapping[tk])
+    elif isinstance(res, list):
+        univers = _normaliser_fiches_cache(res)
     return univers
 
 
@@ -71,7 +89,6 @@ async def analyser_allocation(request: Request):
                 },
             )
     else:
-        # Mode « Monde entier » : scanne l'intégralité des marchés stockés dans le cache
         toutes_actions = await asyncio.to_thread(charger_tout_le_cache)
         univers = _normaliser_fiches_cache(toutes_actions)
         if not univers and isinstance(lignes_client, list) and lignes_client:
@@ -82,6 +99,9 @@ async def analyser_allocation(request: Request):
             status_code=400,
             content={"erreur": "Aucune donnée de marché disponible en cache. Lancez d'abord une mise à jour du cache."},
         )
+
+    if any(u.get("score") is None for u in univers):
+        univers = await asyncio.to_thread(_enrichir_scores, univers)
 
     if not macro_items and str(qcm.get("macro_mode") or "auto") == "auto":
         macro_items = await _obtenir_macro_fallback()
